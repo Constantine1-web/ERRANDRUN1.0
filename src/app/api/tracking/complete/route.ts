@@ -86,28 +86,40 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to update delivery status' }, { status: 500 });
     }
 
-    // 4. Credit Runner Wallet with Payout
+    // 4. Atomic settlement via Phase H ledger (Reserved 21000 -> Runner 22000 + Revenue 40000)
     const payoutAmount = Number(updatedErrand.runner_amount || 0);
-    const { data: runnerWallet } = await adminSupabase
-      .from('wallets')
-      .select('id, balance, total_earned')
-      .eq('user_id', runnerId)
-      .maybeSingle();
+    const totalKobo = Math.round(Number(updatedErrand.total_fee || 0) * 100);
+    const runnerKobo = Math.round(payoutAmount * 100);
 
-    if (runnerWallet) {
-      const newBal = Number(runnerWallet.balance) + payoutAmount;
-      const newEarned = Number(runnerWallet.total_earned || 0) + payoutAmount;
+    const { error: settleError } = await adminSupabase.rpc('settle_errand_funds', {
+      p_errand_id: errandId,
+      p_runner_id: runnerId,
+      p_total_kobo: totalKobo,
+      p_runner_cut_kobo: runnerKobo,
+      p_platform_fee_kobo: totalKobo - runnerKobo,
+    });
 
-      await adminSupabase
-        .from('wallets')
-        .update({
-          balance: newBal,
-          total_earned: newEarned,
-          last_updated: new Date().toISOString(),
-        })
-        .eq('id', runnerWallet.id);
+    if (settleError) {
+      // Delivery is confirmed but payout failed (e.g. payouts circuit breaker).
+      // Log an incident for admin follow-up instead of silently dropping it.
+      console.error('Settlement RPC failed:', settleError);
+      await adminSupabase.from('financial_incidents').insert({
+        severity: 'HIGH',
+        incident_type: 'SETTLEMENT_FAILED',
+        expected_amount: runnerKobo,
+        user_id: runnerId,
+        resolution_notes: `Errand ${errandId}: ${settleError.message}`,
+      });
+      return NextResponse.json({
+        success: true,
+        message: 'Delivery confirmed. Payout is pending admin review.',
+        runnerAmount: payoutAmount,
+        payoutPending: true,
+      });
+    }
 
-      // Record payout transaction
+    {
+      // Legacy activity feed entry (ledger is the source of truth)
       await adminSupabase.from('transactions').insert({
         user_id: runnerId,
         amount: payoutAmount,

@@ -28,17 +28,18 @@ export async function POST(request: NextRequest) {
 
     const expiredIds = expiredErrands.map((e) => e.id);
 
-    // 2. Reset them to 'unassigned' and clear runner data
+    // 2. Return them to the open board. Escrow stays reserved (21000) and the
+    //    80/20 split is preserved, so the next runner who accepts is paid correctly.
+    //    (Previously runner_amount/platform_fee were zeroed, which could settle at ₦0.)
     const { error: updateError } = await adminSupabase
       .from('errands')
       .update({
         status: 'unassigned',
         runner_id: null,
-        runner_amount: 0,
-        platform_fee: 0,
         updated_at: new Date().toISOString(),
       })
-      .in('id', expiredIds);
+      .in('id', expiredIds)
+      .eq('status', 'assigned');
 
     if (updateError) {
       console.warn('Auto-release update error:', updateError);

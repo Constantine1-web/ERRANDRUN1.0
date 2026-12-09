@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     const { data: errand, error: fetchError } = await adminSupabase
       .from('errands')
-      .select('id, status, runner_id, runner_amount')
+      .select('id, status, runner_id, runner_amount, total_fee')
       .eq('id', errandId)
       .single();
 
@@ -31,6 +31,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Errand already completed' }, { status: 400 });
     }
 
+    if (!errand.runner_id || !['assigned', 'in_progress'].includes(errand.status)) {
+      return NextResponse.json(
+        { success: false, error: `Only assigned/in-progress errands can be force-completed (status: ${errand.status})` },
+        { status: 400 }
+      );
+    }
+
+    // Settle escrow FIRST so a failed payout never leaves a 'completed' errand unpaid
+    const totalKobo = Math.round(Number(errand.total_fee || 0) * 100);
+    const runnerKobo = Math.round(Number(errand.runner_amount || 0) * 100);
+    const { error: settleError } = await adminSupabase.rpc('settle_errand_funds', {
+      p_errand_id: errand.id,
+      p_runner_id: errand.runner_id,
+      p_total_kobo: totalKobo,
+      p_runner_cut_kobo: runnerKobo,
+      p_platform_fee_kobo: totalKobo - runnerKobo,
+    });
+
+    if (settleError) {
+      return NextResponse.json({ success: false, error: `Settlement failed: ${settleError.message}` }, { status: 400 });
+    }
+
     const { error: updateError } = await adminSupabase
       .from('errands')
       .update({ status: 'completed', actual_completion_time: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -40,33 +62,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to complete errand' }, { status: 500 });
     }
 
-    // Credit Runner Wallet if assigned
-    if (errand.runner_id && Number(errand.runner_amount) > 0) {
-      const { data: wallet } = await adminSupabase
-        .from('wallets')
-        .select('id, balance, total_earned')
-        .eq('user_id', errand.runner_id)
-        .single();
-        
-      if (wallet) {
-        const newBalance = Number(wallet.balance) + Number(errand.runner_amount);
-        const newTotalEarned = Number(wallet.total_earned || 0) + Number(errand.runner_amount);
-        await adminSupabase
-          .from('wallets')
-          .update({ balance: newBalance, total_earned: newTotalEarned, last_updated: new Date().toISOString() })
-          .eq('id', wallet.id);
-
-        await adminSupabase.from('transactions').insert({
-          user_id: errand.runner_id,
-          amount: errand.runner_amount,
-          type: 'payout',
-          status: 'success',
-          reference: errand.id,
-          description: `Admin manual completion payout for errand #${errand.id.slice(0, 8)}`,
-          created_at: new Date().toISOString(),
-        });
-      }
-    }
+    // Legacy activity feed entry (ledger is the source of truth)
+    await adminSupabase.from('transactions').insert({
+      user_id: errand.runner_id,
+      amount: errand.runner_amount,
+      type: 'payout',
+      status: 'success',
+      reference: errand.id,
+      description: `Admin manual completion payout for errand #${errand.id.slice(0, 8)}`,
+      created_at: new Date().toISOString(),
+    });
 
     return NextResponse.json({ success: true, message: 'Errand completed by administrator.' });
   } catch (error: any) {

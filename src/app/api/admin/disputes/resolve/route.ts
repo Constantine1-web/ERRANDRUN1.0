@@ -40,6 +40,53 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Linked errand not found' }, { status: 404 });
     }
 
+    if (errand.status === 'completed' || errand.status === 'cancelled') {
+      return NextResponse.json(
+        { success: false, error: `Escrow already settled for this errand (status: ${errand.status})` },
+        { status: 409 }
+      );
+    }
+
+    // Compute the escrow split (kobo). Every kobo held in escrow must land somewhere.
+    //  - refund:          100% back to requester
+    //  - partial_refund:  requester gets resolutionAmount; remainder split 80/20 runner/platform
+    //  - compensation:    runner gets resolutionAmount; remainder back to requester; no platform fee
+    //  - no_action:       normal release (runner_amount/platform_fee) if a runner exists, else full refund
+    const totalKobo = Math.round(Number(errand.total_fee || 0) * 100);
+    const amountKobo = Math.min(totalKobo, Math.round(Number(resolutionAmount || 0) * 100));
+    const hasRunner = Boolean(errand.runner_id);
+    let refundKobo = 0;
+    let runnerKobo = 0;
+    let platformKobo = 0;
+
+    if (resolutionType === 'refund' || !hasRunner) {
+      refundKobo = totalKobo;
+    } else if (resolutionType === 'partial_refund') {
+      refundKobo = amountKobo;
+      runnerKobo = Math.round((totalKobo - refundKobo) * 0.8);
+      platformKobo = totalKobo - refundKobo - runnerKobo;
+    } else if (resolutionType === 'compensation') {
+      runnerKobo = amountKobo;
+      refundKobo = totalKobo - runnerKobo;
+    } else {
+      runnerKobo = Math.round(Number(errand.runner_amount || 0) * 100);
+      platformKobo = totalKobo - runnerKobo;
+    }
+
+    if (totalKobo > 0) {
+      const { error: splitError } = await adminSupabase.rpc('resolve_dispute_escrow', {
+        p_errand_id: errand.id,
+        p_requester_id: errand.requester_id,
+        p_runner_id: errand.runner_id || null,
+        p_requester_refund_kobo: refundKobo,
+        p_runner_payout_kobo: runnerKobo,
+        p_platform_fee_kobo: platformKobo,
+      });
+      if (splitError) {
+        return NextResponse.json({ success: false, error: `Escrow split failed: ${splitError.message}` }, { status: 400 });
+      }
+    }
+
     // 2. Process Runner Strike
     if (addRunnerStrike && errand.runner_id) {
       const { data: runnerProfile } = await adminSupabase
@@ -62,16 +109,16 @@ export async function POST(req: NextRequest) {
       await adminSupabase.from('profiles').update({ strikes: currentStrikes + 1 }).eq('id', errand.requester_id);
     }
 
-    // 4. Resolve the errand status
-    const payout = Number(resolutionAmount || 0);
-    const newStatus = payout > 0 ? 'completed' : 'cancelled';
+    // 4. Resolve the errand status (record the actual split)
+    const payout = runnerKobo / 100;
+    const newStatus = runnerKobo > 0 ? 'completed' : 'cancelled';
 
     await adminSupabase
       .from('errands')
       .update({
         status: newStatus,
         runner_amount: payout,
-        platform_fee: Math.max(0, Number(errand.total_fee || 0) - payout),
+        platform_fee: platformKobo / 100,
         updated_at: new Date().toISOString(),
       })
       .eq('id', errand.id);
@@ -82,7 +129,7 @@ export async function POST(req: NextRequest) {
       .update({
         status: 'resolved',
         resolution_type: resolutionType,
-        resolution_amount: payout,
+        resolution_amount: resolutionType === 'partial_refund' ? refundKobo / 100 : payout,
         admin_notes: adminNotes ? String(adminNotes).slice(0, 1000) : `Resolved by admin: ${authCheck.auth.user.email}`,
         resolved_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),

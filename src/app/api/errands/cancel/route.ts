@@ -63,36 +63,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Mark errand as cancelled
-    const { error: updateError } = await adminSupabase
+    // 3. Mark errand as cancelled (guarded on current status to block races with runner accept)
+    const { data: cancelled, error: updateError } = await adminSupabase
       .from('errands')
       .update({
         status: 'cancelled',
         notes: reason ? `Cancelled by requester: ${reason.slice(0, 300)}` : 'Cancelled by requester',
         updated_at: new Date().toISOString(),
       })
-      .eq('id', errandId);
+      .eq('id', errandId)
+      .eq('status', errand.status)
+      .select('id')
+      .maybeSingle();
+
+    if (!updateError && !cancelled) {
+      return NextResponse.json(
+        { success: false, error: 'Errand status changed (a runner may have just accepted it). Please refresh.' },
+        { status: 409 }
+      );
+    }
 
     if (updateError) {
       console.warn('Errand cancel update error:', updateError);
       return NextResponse.json({ success: false, error: 'Failed to update errand status' }, { status: 500 });
     }
 
-    // 4. Refund total_fee to requester wallet if the errand was unassigned
+    // 4. Atomic escrow refund via Phase H ledger (Reserved 21000 -> Student Wallet 20000)
+    //    'payment_pending' errands were never funded, so nothing to refund.
     if (errand.status === 'unassigned' && Number(errand.total_fee) > 0) {
-      const { data: wallet } = await adminSupabase
-        .from('wallets')
-        .select('id, balance')
-        .eq('user_id', errand.requester_id)
-        .single();
+      const { error: refundError } = await adminSupabase.rpc('refund_errand_funds', {
+        p_errand_id: errand.id,
+        p_user_id: errand.requester_id,
+        p_refund_kobo: Math.round(Number(errand.total_fee) * 100),
+        p_reason: reason ? `Cancelled: ${reason.slice(0, 200)}` : 'Cancelled by requester',
+      });
 
-      if (wallet) {
-        const refundedBalance = Number(wallet.balance) + Number(errand.total_fee);
-        await adminSupabase
-          .from('wallets')
-          .update({ balance: refundedBalance, last_updated: new Date().toISOString() })
-          .eq('id', wallet.id);
+      if (refundError) {
+        console.error('Refund RPC failed:', refundError);
+        await adminSupabase.from('financial_incidents').insert({
+          severity: 'HIGH',
+          incident_type: 'REFUND_FAILED',
+          expected_amount: Math.round(Number(errand.total_fee) * 100),
+          user_id: errand.requester_id,
+          resolution_notes: `Errand ${errand.id}: ${refundError.message}`,
+        });
+        return NextResponse.json({
+          success: true,
+          message: 'Errand cancelled. Your refund is pending admin review.',
+          refundPending: true,
+        });
+      }
 
+      {
         await adminSupabase.from('transactions').insert({
           user_id: errand.requester_id,
           amount: errand.total_fee,

@@ -68,14 +68,14 @@ export async function POST(req: NextRequest) {
 
     const totalFee = authoritativePricing.totalFee;
 
-    // 3. Verify Wallet Balance
-    const { data: wallet, error: walletError } = await adminSupabase
+    // 3. Fast pre-check of wallet balance (UX only; the RPC re-checks under a row lock)
+    const { data: wallet } = await adminSupabase
       .from('wallets')
-      .select('id, balance')
+      .select('balance')
       .eq('user_id', requesterId)
       .single();
 
-    if (walletError || !wallet || Number(wallet.balance) < totalFee) {
+    if (!wallet || Number(wallet.balance) < totalFee) {
       return NextResponse.json(
         {
           success: false,
@@ -85,19 +85,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Deduct Balance into Escrow Hold
-    const newBalance = Number(wallet.balance) - totalFee;
-    const { error: balanceError } = await adminSupabase
-      .from('wallets')
-      .update({ balance: newBalance, last_updated: new Date().toISOString() })
-      .eq('user_id', requesterId);
-
-    if (balanceError) {
-      console.warn('Wallet deduction error:', balanceError);
-      return NextResponse.json({ success: false, error: 'Failed to process escrow hold' }, { status: 500 });
-    }
-
-    // 5. Generate secure 4-digit delivery PIN (random between 1000 and 9999)
+    // 4. Generate secure 4-digit delivery PIN (random between 1000 and 9999)
     const crypto = await import('crypto');
     const deliveryPin = crypto.randomInt(1000, 10000).toString();
 
@@ -119,7 +107,8 @@ export async function POST(req: NextRequest) {
       platform_fee: authoritativePricing.platformFee,
       runner_amount: authoritativePricing.runnerAmount,
       priority,
-      status: 'unassigned',
+      // Stays hidden from runners until reserve_errand_funds flips it to 'unassigned'
+      status: 'payment_pending',
       delivery_pin: deliveryPin,
       notes: notes || null,
       created_at: new Date().toISOString(),
@@ -132,11 +121,29 @@ export async function POST(req: NextRequest) {
       .select('id')
       .single();
 
-if (errandError || !errand) {
-      // Rollback escrow deduction on insert failure
-      await adminSupabase.from('wallets').update({ balance: wallet.balance }).eq('user_id', requesterId);
-      console.warn('Errand insert error, balance rolled back:', errandError);
+    if (errandError || !errand) {
+      console.warn('Errand insert error:', errandError);
       return NextResponse.json({ success: false, error: 'Failed to create errand' }, { status: 500 });
+    }
+
+    // 5. Atomic escrow hold via Phase H ledger (Student Wallet 20000 -> Reserved 21000).
+    //    Locks the wallet row, re-validates funds, posts a balanced journal and
+    //    flips the errand to 'unassigned' in a single DB transaction.
+    const { error: reserveError } = await adminSupabase.rpc('reserve_errand_funds', {
+      p_errand_id: errand.id,
+      p_user_id: requesterId,
+      p_total_kobo: Math.round(totalFee * 100),
+    });
+
+    if (reserveError) {
+      // Nothing was debited (RPC is all-or-nothing); remove the unfunded errand.
+      await adminSupabase.from('errands').delete().eq('id', errand.id).eq('status', 'payment_pending');
+      console.warn('Escrow reservation failed:', reserveError);
+      const insufficient = reserveError.message?.includes('Insufficient');
+      return NextResponse.json(
+        { success: false, error: insufficient ? 'Insufficient wallet balance' : 'Failed to process escrow hold' },
+        { status: insufficient ? 400 : 500 }
+      );
     }
 
     // --- PHASE G: GUEST RECIPIENT HANDLING ---
@@ -162,7 +169,7 @@ if (errandError || !errand) {
     }
     // -----------------------------------------
 
-    // 6. Record Escrow Transaction
+    // 6. Legacy activity feed entry (ledger is the source of truth)
     await adminSupabase.from('transactions').insert({
       user_id: requesterId,
       amount: totalFee,
