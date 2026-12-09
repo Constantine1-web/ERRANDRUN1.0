@@ -89,12 +89,13 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Atomic escrow refund via Phase H ledger (Reserved 21000 -> Student Wallet 20000)
-    //    'payment_pending' errands were never funded, so nothing to refund.
-    if (errand.status === 'unassigned' && Number(errand.total_fee) > 0) {
+    //    Refunds both delivery fee and any escrowed item_budget.
+    const totalRefund = Number(errand.total_fee || 0) + Number(errand.item_budget || 0);
+    if (errand.status === 'unassigned' && totalRefund > 0) {
       const { error: refundError } = await adminSupabase.rpc('refund_errand_funds', {
         p_errand_id: errand.id,
         p_user_id: errand.requester_id,
-        p_refund_kobo: Math.round(Number(errand.total_fee) * 100),
+        p_refund_kobo: Math.round(totalRefund * 100),
         p_reason: reason ? `Cancelled: ${reason.slice(0, 200)}` : 'Cancelled by requester',
       });
 
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
         await adminSupabase.from('financial_incidents').insert({
           severity: 'HIGH',
           incident_type: 'REFUND_FAILED',
-          expected_amount: Math.round(Number(errand.total_fee) * 100),
+          expected_amount: Math.round(totalRefund * 100),
           user_id: errand.requester_id,
           resolution_notes: `Errand ${errand.id}: ${refundError.message}`,
         });
@@ -117,7 +118,7 @@ export async function POST(request: NextRequest) {
       {
         await adminSupabase.from('transactions').insert({
           user_id: errand.requester_id,
-          amount: errand.total_fee,
+          amount: totalRefund,
           type: 'refund',
           status: 'success',
           reference: errand.id,

@@ -327,7 +327,10 @@ export default function ErrandDetailPage() {
               <div className="relative pl-6">
                 <div className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-blue-600 border-4 border-white dark:border-slate-900"></div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">Request Created & Secured</h4>
-                <p className="text-xs text-slate-500 mt-1">{formatCurrency(errand.total_fee)} held in escrow.</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  {formatCurrency(Number(errand.total_fee) + Number(errand.item_budget || 0))} held in escrow
+                  {Number(errand.item_budget || 0) > 0 && ` (Delivery ${formatCurrency(errand.total_fee)} + Item Budget ${formatCurrency(Number(errand.item_budget))})`}.
+                </p>
               </div>
 
               {/* Event 2: Runner Assigned */}
@@ -354,6 +357,35 @@ export default function ErrandDetailPage() {
                         <span>{t.status_update}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {Number(errand.item_budget || 0) > 0 && (
+                  <div className="mt-4 p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-900/15 border border-emerald-200 dark:border-emerald-800/50 space-y-2 text-xs">
+                    <div className="flex justify-between font-bold text-emerald-800 dark:text-emerald-300">
+                      <span>Item Purchase Escrow</span>
+                      <span className="font-mono">{formatCurrency(Number(errand.item_budget))}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                      <span>Actual Item Cost Logged</span>
+                      <span className="font-mono font-bold">{formatCurrency(Number(errand.actual_item_cost || 0))}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold pt-1.5 border-t border-emerald-200/70 dark:border-emerald-800/50">
+                      <span>{errand.status === 'completed' ? 'Change Refunded to Wallet' : 'Expected Change Refund on PIN'}</span>
+                      <span className="font-mono">
+                        {formatCurrency(Math.max(0, Number(errand.item_budget || 0) - Number(errand.actual_item_cost || 0)))}
+                      </span>
+                    </div>
+                    {errand.receipt_photo_url && (
+                      <a
+                        href={errand.receipt_photo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-blue-600 dark:text-blue-400 font-bold underline pt-1"
+                      >
+                        View Uploaded Receipt →
+                      </a>
+                    )}
                   </div>
                 )}
               </div>

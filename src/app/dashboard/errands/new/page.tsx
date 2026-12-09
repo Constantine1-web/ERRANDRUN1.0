@@ -36,6 +36,7 @@ function ErrandBookingContent() {
   const [priority, setPriority] = useState<ErrandPriority>('normal');
   const [hasQueue, setHasQueue] = useState(false);
   const [isBulkyItem, setIsBulkyItem] = useState(false);
+  const [itemBudget, setItemBudget] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
 
   // Map Modal
@@ -110,6 +111,7 @@ function ErrandBookingContent() {
         priority,
         has_queue: hasQueue,
         is_bulky: isBulkyItem,
+        item_budget: itemBudget,
       };
 
       const res = await authFetch('/api/errands/create', { method: 'POST', body: JSON.stringify(payload) });
@@ -358,6 +360,45 @@ function ErrandBookingContent() {
                     </div>
                     {isBulkyItem && <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
                   </button>
+
+                  {/* Two-Bucket Escrow: Optional Item Purchase Budget */}
+                  <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-3">
+                    <div>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">Item Purchase Budget (Optional)</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Need the runner to buy food, handouts, or items? Escrow the estimated cost here—unused change is refunded automatically on PIN delivery.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {[0, 1500, 3000, 5000].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setItemBudget(preset)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                            itemBudget === preset
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'
+                          }`}
+                        >
+                          {preset === 0 ? 'No Purchase (₦0)' : formatCurrency(preset)}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₦</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100000}
+                        step={100}
+                        value={itemBudget || ''}
+                        onChange={(e) => setItemBudget(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))}
+                        placeholder="Custom item budget (e.g. 2500)"
+                        className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             )}
@@ -375,8 +416,12 @@ function ErrandBookingContent() {
                 
                 <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-100 dark:border-slate-700">
                   <div className="text-center mb-6">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Total Errand Fare</span>
-                    <span className="text-4xl font-black text-slate-900 dark:text-white font-mono">{formatCurrency(pricing.totalFee)}</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                      {itemBudget > 0 ? 'Total Escrow Hold' : 'Total Errand Fare'}
+                    </span>
+                    <span className="text-4xl font-black text-slate-900 dark:text-white font-mono">
+                      {formatCurrency(pricing.totalFee + itemBudget)}
+                    </span>
                   </div>
 
                   <div className="space-y-3 text-sm">
@@ -396,8 +441,14 @@ function ErrandBookingContent() {
                         <span className="font-mono text-amber-700 dark:text-amber-500">Applied</span>
                       </div>
                     )}
+                    {itemBudget > 0 && (
+                      <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                        <span>Item Purchase Budget (Escrowed)</span>
+                        <span className="font-mono">{formatCurrency(itemBudget)}</span>
+                      </div>
+                    )}
                     <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
-                      <span>Runner Payout (80%)</span>
+                      <span>Runner Delivery Payout (80%)</span>
                       <span className="font-mono">{formatCurrency(pricing.runnerAmount)}</span>
                     </div>
                   </div>

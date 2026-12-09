@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
       priority,
       has_queue,
       is_bulky,
+      item_budget,
       notes,
     } = parseResult.data;
 
@@ -67,6 +68,8 @@ export async function POST(req: NextRequest) {
     );
 
     const totalFee = authoritativePricing.totalFee;
+    const itemBudget = Math.round(Number(item_budget || 0) * 100) / 100;
+    const totalEscrowHold = totalFee + itemBudget;
 
     // 3. Fast pre-check of wallet balance (UX only; the RPC re-checks under a row lock)
     const { data: wallet } = await adminSupabase
@@ -75,11 +78,11 @@ export async function POST(req: NextRequest) {
       .eq('user_id', requesterId)
       .single();
 
-    if (!wallet || Number(wallet.balance) < totalFee) {
+    if (!wallet || Number(wallet.balance) < totalEscrowHold) {
       return NextResponse.json(
         {
           success: false,
-          error: `Insufficient wallet balance. Required: ₦${totalFee.toLocaleString()}, Available: ₦${Number(wallet?.balance || 0).toLocaleString()}`,
+          error: `Insufficient wallet balance. Required: ₦${totalEscrowHold.toLocaleString()} (Delivery ₦${totalFee.toLocaleString()}${itemBudget > 0 ? ` + Item Budget ₦${itemBudget.toLocaleString()}` : ''}), Available: ₦${Number(wallet?.balance || 0).toLocaleString()}`,
         },
         { status: 400 }
       );
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
       total_fee: totalFee,
       platform_fee: authoritativePricing.platformFee,
       runner_amount: authoritativePricing.runnerAmount,
+      ...(itemBudget > 0 ? { item_budget: itemBudget } : {}),
       priority,
       // Stays hidden from runners until reserve_errand_funds flips it to 'unassigned'
       status: 'payment_pending',
@@ -132,7 +136,7 @@ export async function POST(req: NextRequest) {
     const { error: reserveError } = await adminSupabase.rpc('reserve_errand_funds', {
       p_errand_id: errand.id,
       p_user_id: requesterId,
-      p_total_kobo: Math.round(totalFee * 100),
+      p_total_kobo: Math.round(totalEscrowHold * 100),
     });
 
     if (reserveError) {
@@ -172,11 +176,13 @@ export async function POST(req: NextRequest) {
     // 6. Legacy activity feed entry (ledger is the source of truth)
     await adminSupabase.from('transactions').insert({
       user_id: requesterId,
-      amount: totalFee,
+      amount: totalEscrowHold,
       type: 'escrow_hold',
       status: 'success',
       reference: errand.id,
-      description: `Escrow hold for errand #${errand.id.slice(0, 8)}`,
+      description: itemBudget > 0
+        ? `Escrow hold (Delivery ₦${totalFee.toLocaleString()} + Item Budget ₦${itemBudget.toLocaleString()}) for errand #${errand.id.slice(0, 8)}`
+        : `Escrow hold for errand #${errand.id.slice(0, 8)}`,
       created_at: new Date().toISOString(),
     });
 
@@ -184,6 +190,8 @@ export async function POST(req: NextRequest) {
       success: true,
       errandId: errand.id,
       totalFee,
+      itemBudget,
+      totalEscrowHold,
     });
   } catch (error: any) {
     console.warn('Errand creation exception:', error);

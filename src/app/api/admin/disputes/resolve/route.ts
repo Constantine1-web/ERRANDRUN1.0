@@ -47,12 +47,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Compute the escrow split (kobo). Every kobo held in escrow must land somewhere.
+    // Compute the escrow split (kobo). Every kobo held in escrow (delivery + item budget) must land somewhere.
     //  - refund:          100% back to requester
     //  - partial_refund:  requester gets resolutionAmount; remainder split 80/20 runner/platform
     //  - compensation:    runner gets resolutionAmount; remainder back to requester; no platform fee
-    //  - no_action:       normal release (runner_amount/platform_fee) if a runner exists, else full refund
-    const totalKobo = Math.round(Number(errand.total_fee || 0) * 100);
+    //  - no_action:       normal release (runner_amount + actual_item_cost / platform_fee / unused item budget) if a runner exists, else full refund
+    const deliveryKobo = Math.round(Number(errand.total_fee || 0) * 100);
+    const itemBudgetKobo = Math.round(Number(errand.item_budget || 0) * 100);
+    const actualItemCostKobo = Math.min(itemBudgetKobo, Math.max(0, Math.round(Number(errand.actual_item_cost || 0) * 100)));
+    const totalKobo = deliveryKobo + itemBudgetKobo;
     const amountKobo = Math.min(totalKobo, Math.round(Number(resolutionAmount || 0) * 100));
     const hasRunner = Boolean(errand.runner_id);
     let refundKobo = 0;
@@ -69,8 +72,10 @@ export async function POST(req: NextRequest) {
       runnerKobo = amountKobo;
       refundKobo = totalKobo - runnerKobo;
     } else {
-      runnerKobo = Math.round(Number(errand.runner_amount || 0) * 100);
-      platformKobo = totalKobo - runnerKobo;
+      const deliveryRunnerKobo = Math.round(Number(errand.runner_amount || 0) * 100);
+      runnerKobo = deliveryRunnerKobo + actualItemCostKobo;
+      platformKobo = deliveryKobo - deliveryRunnerKobo;
+      refundKobo = itemBudgetKobo - actualItemCostKobo;
     }
 
     if (totalKobo > 0) {

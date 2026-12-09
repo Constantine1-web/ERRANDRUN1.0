@@ -16,6 +16,7 @@ export const CreateErrandSchema = z.object({
   priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
   has_queue: z.boolean().optional().default(false),
   is_bulky: z.boolean().optional().default(false),
+  item_budget: z.number().min(0, 'Item budget cannot be negative').max(100000, 'Maximum item budget is ₦100,000').optional().default(0),
   notes: z.string().trim().max(500).optional(),
   guest_name: z.string().trim().max(100).optional(),
   guest_email: z.string().trim().email().optional().or(z.literal('')),
@@ -29,6 +30,12 @@ export const WithdrawSchema = z.object({
 export const VerifyPinSchema = z.object({
   errandId: z.string().uuid('Invalid errand ID format'),
   pin: z.string().regex(/^\d{4}$/, 'Delivery PIN must be exactly 4 numeric digits'),
+});
+
+export const SubmitReceiptSchema = z.object({
+  errandId: z.string().uuid('Invalid errand ID format'),
+  actualItemCost: z.number().min(0, 'Actual item cost cannot be negative').max(100000, 'Actual item cost cannot exceed ₦100,000'),
+  receiptPhotoUrl: z.string().trim().url('Receipt photo must be a valid URL').max(1000).optional().or(z.literal('')),
 });
 
 export const AcceptErrandSchema = z.object({

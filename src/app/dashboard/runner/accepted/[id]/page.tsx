@@ -28,6 +28,9 @@ interface ErrandDetail {
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
+  item_budget?: number;
+  actual_item_cost?: number;
+  receipt_photo_url?: string;
   status: string;
 }
 
@@ -42,6 +45,8 @@ export default function AcceptedMissionPage() {
 
   const [phase, setPhase] = useState<'pickup' | 'delivery' | 'completed'>('pickup');
   const [pin, setPin] = useState('');
+  const [actualItemCost, setActualItemCost] = useState<string>('');
+  const [receiptPhotoUrl, setReceiptPhotoUrl] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -50,7 +55,7 @@ export default function AcceptedMissionPage() {
     const fetchErrand = async () => {
       const { data, error: fetchError } = await supabase
         .from('errands')
-        .select('id, title, description, pickup_location, delivery_location, total_fee, status')
+        .select('id, title, description, pickup_location, delivery_location, total_fee, item_budget, actual_item_cost, receipt_photo_url, status')
         .eq('id', errandId)
         .single();
 
@@ -59,6 +64,8 @@ export default function AcceptedMissionPage() {
         setError('Unable to load task details.');
       } else {
         setErrand(data);
+        if (data.actual_item_cost) setActualItemCost(String(data.actual_item_cost));
+        if (data.receipt_photo_url) setReceiptPhotoUrl(data.receipt_photo_url);
         if (data.status === 'in_progress') setPhase('delivery');
         if (data.status === 'completed') setPhase('completed');
       }
@@ -69,9 +76,35 @@ export default function AcceptedMissionPage() {
   }, [errandId]);
 
   const handleMarkInProgress = async () => {
-    if (!errandId) return;
+    if (!errandId || !errand) return;
+    const itemBudget = Number(errand.item_budget || 0);
+    const parsedCost = Number(actualItemCost || 0);
+
+    if (itemBudget > 0 && (isNaN(parsedCost) || parsedCost < 0 || parsedCost > itemBudget)) {
+      toast.error(`Enter a valid actual item cost between ₦0 and ${formatCurrency(itemBudget)}`);
+      return;
+    }
+
     setSubmitting(true);
     try {
+      if (itemBudget > 0) {
+        const receiptRes = await authFetch('/api/errands/receipt', {
+          method: 'POST',
+          body: JSON.stringify({
+            errandId,
+            actualItemCost: parsedCost,
+            receiptPhotoUrl: receiptPhotoUrl.trim(),
+          }),
+        });
+        const receiptJson = await receiptRes.json();
+        if (!receiptRes.ok || !receiptJson.success) {
+          throw new Error(receiptJson.error || 'Failed to save item receipt');
+        }
+        setErrand((prev) =>
+          prev ? { ...prev, actual_item_cost: parsedCost, receipt_photo_url: receiptPhotoUrl.trim() || undefined } : prev
+        );
+      }
+
       const { error } = await supabase
         .from('errands')
         .update({ status: 'in_progress' })
@@ -104,15 +137,13 @@ export default function AcceptedMissionPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Failed to verify PIN');
 
-      const { error } = await supabase
-        .from('errands')
-        .update({ status: 'completed' })
-        .eq('id', errandId);
-
-      if (error) throw error;
-
       setPhase('completed');
-      toast.success('PIN verified! Payout credited to your wallet.');
+      const totalCredited = Number(result.runnerAmount || 0) + Number(result.reimbursementAmount || 0);
+      toast.success(
+        result.reimbursementAmount > 0
+          ? `PIN verified! ${formatCurrency(totalCredited)} (payout + item reimbursement) credited.`
+          : 'PIN verified! Payout credited to your wallet.'
+      );
 
       setTimeout(() => {
         router.push('/dashboard/runner');
@@ -223,6 +254,47 @@ export default function AcceptedMissionPage() {
               <span className="text-base font-bold text-slate-900 dark:text-white">{errand.pickup_location}</span>
             </div>
           </div>
+
+          {Number(errand.item_budget || 0) > 0 && (
+            <div className="p-5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-900/15 border border-emerald-200 dark:border-emerald-800/50 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  Item Purchase Escrow
+                </span>
+                <span className="text-sm font-mono font-black text-emerald-700 dark:text-emerald-300">
+                  Max {formatCurrency(Number(errand.item_budget))}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Enter the exact amount spent on items. You will be reimbursed alongside your delivery payout, and unused change returns to the student.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">Actual Item Cost (₦)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={Number(errand.item_budget)}
+                    step={50}
+                    value={actualItemCost}
+                    onChange={(e) => setActualItemCost(e.target.value)}
+                    placeholder={`0 - ${errand.item_budget}`}
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500 block mb-1">Receipt Photo URL (Optional)</label>
+                  <input
+                    type="url"
+                    value={receiptPhotoUrl}
+                    onChange={(e) => setReceiptPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <Button
             size="lg"

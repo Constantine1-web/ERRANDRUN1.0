@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     const { data: errand, error: fetchError } = await adminSupabase
       .from('errands')
-      .select('id, status, runner_id, runner_amount, total_fee')
+      .select('id, requester_id, status, runner_id, runner_amount, total_fee, item_budget, actual_item_cost')
       .eq('id', errandId)
       .single();
 
@@ -41,13 +41,29 @@ export async function POST(request: NextRequest) {
     // Settle escrow FIRST so a failed payout never leaves a 'completed' errand unpaid
     const totalKobo = Math.round(Number(errand.total_fee || 0) * 100);
     const runnerKobo = Math.round(Number(errand.runner_amount || 0) * 100);
-    const { error: settleError } = await adminSupabase.rpc('settle_errand_funds', {
-      p_errand_id: errand.id,
-      p_runner_id: errand.runner_id,
-      p_total_kobo: totalKobo,
-      p_runner_cut_kobo: runnerKobo,
-      p_platform_fee_kobo: totalKobo - runnerKobo,
-    });
+    const itemBudget = Number(errand.item_budget || 0);
+    const actualItemCost = Math.min(itemBudget, Math.max(0, Number(errand.actual_item_cost || 0)));
+    const itemBudgetKobo = Math.round(itemBudget * 100);
+    const actualItemCostKobo = Math.round(actualItemCost * 100);
+
+    const { error: settleError } = itemBudgetKobo > 0
+      ? await adminSupabase.rpc('settle_errand_with_item_budget', {
+          p_errand_id: errand.id,
+          p_requester_id: errand.requester_id,
+          p_runner_id: errand.runner_id,
+          p_delivery_total_kobo: totalKobo,
+          p_runner_cut_kobo: runnerKobo,
+          p_platform_fee_kobo: totalKobo - runnerKobo,
+          p_item_budget_kobo: itemBudgetKobo,
+          p_actual_item_cost_kobo: actualItemCostKobo,
+        })
+      : await adminSupabase.rpc('settle_errand_funds', {
+          p_errand_id: errand.id,
+          p_runner_id: errand.runner_id,
+          p_total_kobo: totalKobo,
+          p_runner_cut_kobo: runnerKobo,
+          p_platform_fee_kobo: totalKobo - runnerKobo,
+        });
 
     if (settleError) {
       return NextResponse.json({ success: false, error: `Settlement failed: ${settleError.message}` }, { status: 400 });

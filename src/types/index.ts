@@ -67,6 +67,9 @@ export interface Errand {
   total_fee: number;
   platform_fee: number;
   runner_amount: number;
+  item_budget?: number;
+  actual_item_cost?: number;
+  receipt_photo_url?: string;
   status: ErrandStatus;
   priority: ErrandPriority;
   delivery_pin?: string;

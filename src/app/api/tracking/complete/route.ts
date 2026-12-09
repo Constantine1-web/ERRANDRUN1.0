@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     // 1. Fetch Errand and verify runner assignment
     const { data: errand, error: fetchError } = await adminSupabase
       .from('errands')
-      .select('id, delivery_pin, status, runner_id, runner_amount, platform_fee, total_fee')
+      .select('id, requester_id, delivery_pin, status, runner_id, runner_amount, platform_fee, total_fee, item_budget, actual_item_cost')
       .eq('id', errandId)
       .eq('runner_id', runnerId)
       .single();
@@ -86,18 +86,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Failed to update delivery status' }, { status: 500 });
     }
 
-    // 4. Atomic settlement via Phase H ledger (Reserved 21000 -> Runner 22000 + Revenue 40000)
+    // 4. Atomic settlement via Phase H ledger (supports Two-Bucket Escrow item reimbursement + change refund)
     const payoutAmount = Number(updatedErrand.runner_amount || 0);
     const totalKobo = Math.round(Number(updatedErrand.total_fee || 0) * 100);
     const runnerKobo = Math.round(payoutAmount * 100);
+    const itemBudget = Number(updatedErrand.item_budget || 0);
+    const actualItemCost = Math.min(itemBudget, Math.max(0, Number(updatedErrand.actual_item_cost || 0)));
+    const itemBudgetKobo = Math.round(itemBudget * 100);
+    const actualItemCostKobo = Math.round(actualItemCost * 100);
+    const changeRefunded = Math.max(0, itemBudget - actualItemCost);
 
-    const { error: settleError } = await adminSupabase.rpc('settle_errand_funds', {
-      p_errand_id: errandId,
-      p_runner_id: runnerId,
-      p_total_kobo: totalKobo,
-      p_runner_cut_kobo: runnerKobo,
-      p_platform_fee_kobo: totalKobo - runnerKobo,
-    });
+    const { error: settleError } = itemBudgetKobo > 0
+      ? await adminSupabase.rpc('settle_errand_with_item_budget', {
+          p_errand_id: errandId,
+          p_requester_id: errand.requester_id,
+          p_runner_id: runnerId,
+          p_delivery_total_kobo: totalKobo,
+          p_runner_cut_kobo: runnerKobo,
+          p_platform_fee_kobo: totalKobo - runnerKobo,
+          p_item_budget_kobo: itemBudgetKobo,
+          p_actual_item_cost_kobo: actualItemCostKobo,
+        })
+      : await adminSupabase.rpc('settle_errand_funds', {
+          p_errand_id: errandId,
+          p_runner_id: runnerId,
+          p_total_kobo: totalKobo,
+          p_runner_cut_kobo: runnerKobo,
+          p_platform_fee_kobo: totalKobo - runnerKobo,
+        });
 
     if (settleError) {
       // Delivery is confirmed but payout failed (e.g. payouts circuit breaker).
@@ -106,7 +122,7 @@ export async function POST(request: NextRequest) {
       await adminSupabase.from('financial_incidents').insert({
         severity: 'HIGH',
         incident_type: 'SETTLEMENT_FAILED',
-        expected_amount: runnerKobo,
+        expected_amount: runnerKobo + actualItemCostKobo,
         user_id: runnerId,
         resolution_notes: `Errand ${errandId}: ${settleError.message}`,
       });
@@ -114,6 +130,8 @@ export async function POST(request: NextRequest) {
         success: true,
         message: 'Delivery confirmed. Payout is pending admin review.',
         runnerAmount: payoutAmount,
+        reimbursementAmount: actualItemCost,
+        changeRefunded,
         payoutPending: true,
       });
     }
@@ -122,19 +140,35 @@ export async function POST(request: NextRequest) {
       // Legacy activity feed entry (ledger is the source of truth)
       await adminSupabase.from('transactions').insert({
         user_id: runnerId,
-        amount: payoutAmount,
+        amount: payoutAmount + actualItemCost,
         type: 'payout',
         status: 'success',
         reference: errandId,
-        description: `Payout for completing errand #${errandId.slice(0, 8)}`,
+        description: actualItemCost > 0
+          ? `Payout (₦${payoutAmount.toLocaleString()}) + Item Reimbursement (₦${actualItemCost.toLocaleString()}) for errand #${errandId.slice(0, 8)}`
+          : `Payout for completing errand #${errandId.slice(0, 8)}`,
         created_at: new Date().toISOString(),
       });
+
+      if (changeRefunded > 0) {
+        await adminSupabase.from('transactions').insert({
+          user_id: errand.requester_id,
+          amount: changeRefunded,
+          type: 'refund',
+          status: 'success',
+          reference: errandId,
+          description: `Unused item budget refund for errand #${errandId.slice(0, 8)}`,
+          created_at: new Date().toISOString(),
+        });
+      }
     }
 
     return NextResponse.json({
       success: true,
       message: 'Delivery confirmed and payout credited successfully',
       runnerAmount: payoutAmount,
+      reimbursementAmount: actualItemCost,
+      changeRefunded,
     });
   } catch (error: any) {
     console.warn('Delivery completion error:', error);

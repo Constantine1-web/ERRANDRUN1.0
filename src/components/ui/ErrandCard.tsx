@@ -63,6 +63,13 @@ export function ErrandCard({ errand, onAccept, onCounter, onView, mode = 'runner
               Heavy
             </div>
           )}
+
+          {/* Two-Bucket Item Purchase Budget Tag */}
+          {Number(errand.item_budget || 0) > 0 && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold ring-1 ring-emerald-200 dark:ring-emerald-500/30">
+              +{formatCurrency(Number(errand.item_budget))} Item Budget
+            </div>
+          )}
         </div>
       </div>
 
