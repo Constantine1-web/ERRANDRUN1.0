@@ -37,6 +37,7 @@ function ErrandBookingContent() {
   const [hasQueue, setHasQueue] = useState(false);
   const [isBulkyItem, setIsBulkyItem] = useState(false);
   const [itemBudget, setItemBudget] = useState<number>(0);
+  const [hasCampusPass, setHasCampusPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Map Modal
@@ -47,6 +48,17 @@ function ErrandBookingContent() {
     if (paramCat) setCategory(paramCat);
   }, [searchParams]);
 
+  useEffect(() => {
+    authFetch('/api/subscriptions/campus-pass')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data?.activePass) {
+          setHasCampusPass(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const distanceKm = useMemo(() => {
     if (pickupLat && pickupLng && deliveryLat && deliveryLng) {
       return calculateDistance(pickupLat, pickupLng, deliveryLat, deliveryLng);
@@ -55,8 +67,8 @@ function ErrandBookingContent() {
   }, [pickupLat, pickupLng, deliveryLat, deliveryLng]);
 
   const pricing = useMemo(() => {
-    return calculatePricing(category, priority, distanceKm, hasQueue, false, isBulkyItem);
-  }, [category, priority, distanceKm, hasQueue, isBulkyItem]);
+    return calculatePricing(category, priority, distanceKm, hasQueue, false, isBulkyItem, undefined, hasCampusPass);
+  }, [category, priority, distanceKm, hasQueue, isBulkyItem, hasCampusPass]);
 
   useEffect(() => {
     if (pickupLocation) {
@@ -445,6 +457,12 @@ function ErrandBookingContent() {
                       <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
                         <span>Item Purchase Budget (Escrowed)</span>
                         <span className="font-mono">{formatCurrency(itemBudget)}</span>
+                      </div>
+                    )}
+                    {hasCampusPass && (
+                      <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span>CampusPass Active</span>
+                        <span className="font-mono">0% Surge • 10% Fee</span>
                       </div>
                     )}
                     <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-between font-bold text-emerald-600 dark:text-emerald-400">

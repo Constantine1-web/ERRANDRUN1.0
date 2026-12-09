@@ -57,14 +57,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Compute authoritative pricing server-side (prevents price tampering)
+    // 2. Check active CampusPass subscription & compute authoritative pricing server-side
+    const { data: activePass } = await adminSupabase
+      .from('subscriptions')
+      .select('id')
+      .eq('user_id', requesterId)
+      .eq('status', 'active')
+      .gt('expires_at', new Date().toISOString())
+      .limit(1)
+      .maybeSingle();
+
+    const hasCampusPass = Boolean(activePass);
+
     const authoritativePricing = calculatePricing(
       category,
       priority,
       distanceKm,
       has_queue,
       false,
-      is_bulky
+      is_bulky,
+      undefined,
+      hasCampusPass
     );
 
     const totalFee = authoritativePricing.totalFee;

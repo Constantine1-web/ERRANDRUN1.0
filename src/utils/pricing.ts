@@ -20,8 +20,26 @@ const URGENCY_MULTIPLIERS: Record<ErrandPriority, number> = {
   urgent: 1.6,
 };
 
-// Platform fee percentage (20%)
+// Platform fee percentage (20% standard, 10% with CampusPass)
 const PLATFORM_FEE_PERCENTAGE = 0.2;
+const CAMPUS_PASS_PLATFORM_FEE_PERCENTAGE = 0.1;
+
+export const CAMPUS_PASS_PLANS = {
+  monthly: {
+    code: 'monthly' as const,
+    name: 'Monthly CampusPass',
+    priceNgn: 1500,
+    durationDays: 30,
+    description: '0% weather & rush-hour surge + 10% platform fee for 30 days',
+  },
+  semester: {
+    code: 'semester' as const,
+    name: 'Semester CampusPass',
+    priceNgn: 4000,
+    durationDays: 120,
+    description: '0% weather & rush-hour surge + 10% platform fee for 120 days (save ₦2,000)',
+  },
+};
 
 /**
  * Calculate pricing based on errand details
@@ -33,7 +51,8 @@ export function calculatePricing(
   hasQueueComplexity: boolean = false,
   weatherSurgeApplied: boolean = false,
   isBulkyItem: boolean = false,
-  hourOverride?: number // Added to prevent SSR hydration mismatches
+  hourOverride?: number, // Added to prevent SSR hydration mismatches
+  hasCampusPass: boolean = false
 ): PricingBreakdown {
   const effectiveDistance = Math.max(1, distanceKm);
   const baseFee = Math.round(effectiveDistance * 800);
@@ -41,11 +60,11 @@ export function calculatePricing(
 
   const queueComplexityFee = hasQueueComplexity ? QUEUE_COMPLEXITY_FEE : 0;
   const bulkyItemSurcharge = isBulkyItem ? BULKY_ITEM_SURCHARGE : 0;
-  const weatherSurge = weatherSurgeApplied ? Math.round(baseFee * (WEATHER_SURGE - 1)) : 0;
+  const weatherSurge = !hasCampusPass && weatherSurgeApplied ? Math.round(baseFee * (WEATHER_SURGE - 1)) : 0;
 
   const hour = hourOverride !== undefined ? hourOverride : new Date().getHours();
   const isRushHour = (hour >= 8 && hour < 10) || (hour >= 16 && hour < 18);
-  const rushHourSurge = isRushHour ? Math.round(baseFee * (RUSH_HOUR_SURGE - 1)) : 0;
+  const rushHourSurge = !hasCampusPass && isRushHour ? Math.round(baseFee * (RUSH_HOUR_SURGE - 1)) : 0;
 
   // Get urgency multiplier
   const urgencyMultiplier = URGENCY_MULTIPLIERS[priority];
@@ -56,10 +75,11 @@ export function calculatePricing(
   // Total customer pays
   const totalFee = Math.round(subtotal * urgencyMultiplier);
 
-  // Platform fee is 20% of the total fee
-  const platformFee = Math.round(totalFee * PLATFORM_FEE_PERCENTAGE);
+  // Platform fee (20% standard, 10% with CampusPass)
+  const feeRate = hasCampusPass ? CAMPUS_PASS_PLATFORM_FEE_PERCENTAGE : PLATFORM_FEE_PERCENTAGE;
+  const platformFee = Math.round(totalFee * feeRate);
 
-  // Runner amount (80% of total fee)
+  // Runner amount
   const runnerAmount = totalFee - platformFee;
 
   return {
