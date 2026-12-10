@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Wordmark } from './Wordmark';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 interface ErAuthSplitProps {
   headlineTop: string;
@@ -37,7 +38,10 @@ export function ErAuthSplit({
       </aside>
 
       {/* Right Light Form Panel */}
-      <main className="flex items-center justify-center p-6 sm:p-12 bg-er-bg">
+      <main className="relative flex items-center justify-center p-6 sm:p-12 bg-er-bg">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle variant="icon" />
+        </div>
         <div className="w-full max-w-[440px]">{children}</div>
       </main>
     </div>

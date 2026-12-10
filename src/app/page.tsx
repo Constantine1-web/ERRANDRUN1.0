@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ErButton, ErCard, Wordmark } from '@/components/er';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 const SERVICES = [
   { num: '01', title: 'Cafeteria Pickup', desc: 'Meals and drinks', href: '/signup?role=user' },
@@ -37,7 +38,8 @@ export default function LandingPage() {
             </Link>
           </nav>
 
-          <div className="hidden md:flex items-center gap-5">
+          <div className="hidden md:flex items-center gap-4">
+            <ThemeToggle variant="icon" />
             <Link href="/login" className="text-sm font-semibold text-er-inverse hover:text-er-green transition-colors">
               Sign in
             </Link>
@@ -49,15 +51,18 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <button
-            type="button"
-            aria-label="Toggle menu"
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden min-h-[44px] px-4 rounded-er-control border border-er-navy-elevated text-sm font-semibold text-er-inverse"
-          >
-            {mobileMenuOpen ? 'Close' : 'Menu'}
-          </button>
+          <div className="md:hidden flex items-center gap-2">
+            <ThemeToggle variant="icon" />
+            <button
+              type="button"
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="min-h-[44px] px-4 rounded-er-control border border-er-navy-elevated text-sm font-semibold text-er-inverse"
+            >
+              {mobileMenuOpen ? 'Close' : 'Menu'}
+            </button>
+          </div>
         </header>
 
         {mobileMenuOpen && (
