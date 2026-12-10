@@ -172,7 +172,7 @@ export default function UserDashboardContent() {
               {formatCurrency(walletBalance)}
             </p>
           </div>
-          <ErButton variant="dark" size="sm" onClick={() => setIsTopUpOpen(true)}>
+          <ErButton variant="dark" size="sm" pulseOnce onClick={() => setIsTopUpOpen(true)}>
             Top up
           </ErButton>
         </ErCard>
@@ -198,7 +198,7 @@ export default function UserDashboardContent() {
           <Link
             key={svc.label}
             href={svc.href}
-            className="min-h-[60px] px-4 rounded-er-card bg-er-surface border border-er-border flex items-center text-[15px] font-bold text-er-text hover:border-er-navy transition-colors"
+            className="min-h-[60px] px-4 rounded-er-card bg-er-surface border border-er-border shadow-[var(--shadow-card)] er-tile-lift flex items-center text-[15px] font-bold text-er-text hover:border-[var(--accent)]"
           >
             {svc.label}
           </Link>

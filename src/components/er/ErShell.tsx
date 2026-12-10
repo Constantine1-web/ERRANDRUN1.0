@@ -15,6 +15,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { Wordmark } from './Wordmark';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { formatCurrency } from '@/utils/pricing';
 
 export type ShellMode = 'requester' | 'runner';
@@ -52,6 +53,14 @@ export function ErShell({
 }: ErShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const requesterNav: NavItem[] = [
     { label: 'Home', href: '/dashboard/user' },
@@ -84,8 +93,11 @@ export function ErShell({
 
   return (
     <div className="min-h-screen flex bg-er-bg text-er-text">
-      {/* Desktop Fixed Left Sidebar (248px Navy) */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-[248px] lg:fixed lg:inset-y-0 lg:left-0 bg-er-navy text-er-inverse px-4 py-6 z-30">
+      {/* Desktop Fixed Left Sidebar (248px, --sidebar-bg + 1px --border-sidebar) */}
+      <aside
+        className="hidden lg:flex lg:flex-col lg:w-[248px] lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6"
+        style={{ zIndex: 'var(--z-sidebar)' }}
+      >
         <Link
           href={mode === 'runner' ? '/dashboard/runner' : '/dashboard/user'}
           className="px-3 mb-7 inline-flex items-center w-fit"
@@ -142,14 +154,14 @@ export function ErShell({
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex"
-          style={{ backgroundColor: 'var(--er-backdrop)' }}
+          className="fixed inset-0 lg:hidden flex"
+          style={{ backgroundColor: 'var(--backdrop)', zIndex: 'var(--z-modal)' }}
           role="presentation"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <aside className="w-[260px] bg-er-navy text-er-inverse px-4 py-6 flex flex-col h-full">
+          <aside className="w-[260px] bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6 flex flex-col h-full">
             <div className="flex items-center justify-between px-2 mb-6">
               <Wordmark spaced />
               <button
@@ -197,9 +209,9 @@ export function ErShell({
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-[248px]">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-20 bg-er-bg/95 backdrop-blur-sm border-b border-er-border/60 lg:border-none">
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-3">
+        {/* Top Bar (sticky, 90% --page-bg, blur, 1px --border, scroll shadow) */}
+        <header className={`sticky top-0 er-topbar ${scrolled ? 'er-topbar-scrolled' : ''}`}>
+          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -253,6 +265,9 @@ export function ErShell({
                   {walletBalance === null ? '…' : formatCurrency(walletBalance)}
                 </Link>
 
+                {/* Day / Night Mode Toggle */}
+                <ThemeToggle variant="icon" />
+
                 {/* User Initials Avatar */}
                 <Link
                   href="/dashboard/profile"
@@ -266,8 +281,8 @@ export function ErShell({
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 lg:px-10 py-6 pb-24 lg:pb-12">
+        {/* Page Content (>=32px desktop main-area padding) */}
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 py-6 pb-24 lg:pb-12">
           {children}
         </main>
       </div>
@@ -275,7 +290,8 @@ export function ErShell({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-er-navy text-er-inverse border-t border-er-navy-elevated px-2 py-2"
+        className="lg:hidden fixed bottom-0 inset-x-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-t border-[var(--border-sidebar)] px-2 py-2"
+        style={{ zIndex: 'var(--z-sidebar)' }}
       >
         <div className="flex items-center justify-around max-w-md mx-auto gap-1">
           {mode === 'requester' ? (

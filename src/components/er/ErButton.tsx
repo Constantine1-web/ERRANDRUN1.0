@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 
 export type ErButtonVariant =
   | 'primary'
@@ -20,6 +20,9 @@ export interface ErButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElem
   size?: ErButtonSize;
   active?: boolean;
   isLoading?: boolean;
+  loadingLabel?: string;
+  isSuccess?: boolean;
+  pulseOnce?: boolean;
   fullWidth?: boolean;
 }
 
@@ -52,11 +55,26 @@ function getVariantClasses(variant: ErButtonVariant, active?: boolean): string {
   }
 }
 
+function getMotionClasses(variant: ErButtonVariant, pulseOnce?: boolean): string {
+  const base =
+    variant === 'primary' || variant === 'dark'
+      ? 'er-btn-primary'
+      : variant === 'danger' || variant === 'danger-outline'
+      ? 'er-btn-danger'
+      : variant === 'toggle'
+      ? 'er-btn-toggle'
+      : 'er-btn-secondary';
+  return pulseOnce ? `${base} er-btn-pulse-once` : base;
+}
+
 export function ErButton({
   variant = 'primary',
   size = 'md',
   active = false,
   isLoading = false,
+  loadingLabel,
+  isSuccess = false,
+  pulseOnce = false,
   fullWidth = false,
   className = '',
   disabled,
@@ -69,11 +87,12 @@ export function ErButton({
       type={type}
       disabled={disabled || isLoading}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-er-control font-semibold transition-colors',
-        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-er-navy',
-        'disabled:opacity-50 disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-er-control font-semibold',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+        'disabled:bg-[var(--neutral-bg)] disabled:text-[var(--neutral-text)] disabled:border-[var(--border)] disabled:shadow-none disabled:cursor-not-allowed',
         SIZE_CLASSES[size],
         getVariantClasses(variant, active),
+        getMotionClasses(variant, pulseOnce),
         fullWidth ? 'w-full' : '',
         className,
       ]
@@ -82,7 +101,8 @@ export function ErButton({
       {...props}
     >
       {isLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
-      {children}
+      {!isLoading && isSuccess && <Check className="w-4 h-4 shrink-0 er-check-morph" aria-hidden="true" />}
+      {isLoading && loadingLabel ? loadingLabel : children}
     </button>
   );
 }

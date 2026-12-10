@@ -32,8 +32,8 @@ export function ErModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: 'var(--er-backdrop)' }}
+      className="fixed inset-0 flex items-center justify-center p-4"
+      style={{ backgroundColor: 'var(--backdrop)', zIndex: 'var(--z-modal)' }}
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -43,8 +43,8 @@ export function ErModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="er-modal-title"
-        className={`w-full ${maxWidthClass} rounded-er-card bg-er-surface border border-er-border p-6 sm:p-7 space-y-5`}
-        style={{ boxShadow: 'var(--er-shadow-modal)' }}
+        className={`w-full ${maxWidthClass} rounded-er-card bg-[var(--surface-raised)] border border-[var(--border)] p-6 space-y-5`}
+        style={{ boxShadow: 'var(--shadow-modal)' }}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">

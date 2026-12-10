@@ -33,11 +33,29 @@
   }
 
   body {
-    background-color: var(--canvas);
-    color: var(--text-primary);
+    background-color: var(--page-bg);
+    color: var(--text);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     overflow-x: hidden;
-    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Smooth colour transitions only after first paint (never on page load) */
+  @media (prefers-reduced-motion: no-preference) {
+    html.theme-ready body,
+    html.theme-ready aside,
+    html.theme-ready header,
+    html.theme-ready nav,
+    html.theme-ready main,
+    html.theme-ready div,
+    html.theme-ready button,
+    html.theme-ready a,
+    html.theme-ready input,
+    html.theme-ready textarea,
+    html.theme-ready select {
+      transition-property: background-color, color, border-color;
+      transition-duration: 200ms;
+      transition-timing-function: ease;
+    }
   }
 
   * {
@@ -46,7 +64,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--er-navy);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -65,70 +83,80 @@
   }
 }
 
-/* ── Intelligent Dark Mode Surface Adaptations ── */
-.dark .bg-\[\#F8FAFC\],
-.dark .bg-slate-50 {
-  background-color: #0B0F17 !important;
+[data-theme='dark'] img,
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: brightness(0.9);
 }
 
-.dark .bg-white {
-  background-color: #121824 !important;
+/* ── Top Bar Translucent Surface + Scroll Shadow ── */
+.er-topbar {
+  background-color: color-mix(in srgb, var(--page-bg) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  z-index: var(--z-topbar);
+}
+.er-topbar-scrolled {
+  box-shadow: var(--shadow-topbar);
 }
 
-.dark .bg-slate-100 {
-  background-color: #1A2232 !important;
-}
+/* ── Button & Tile Micro-Animations (Transform & Opacity, Reduced-Motion Safe) ── */
+@media (prefers-reduced-motion: no-preference) {
+  .er-btn-primary,
+  .er-btn-secondary,
+  .er-btn-danger,
+  .er-btn-toggle,
+  .er-tile-lift,
+  .er-theme-icon {
+    transition: transform 150ms ease-out, opacity 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
 
-.dark .hover\:bg-slate-50:hover {
-  background-color: #161F2E !important;
-}
+  .er-btn-primary:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(43, 213, 119, 0.35);
+  }
+  .er-btn-primary:not(:disabled):active {
+    transform: scale(0.97);
+  }
 
-.dark .hover\:bg-slate-100:hover {
-  background-color: #1E293B !important;
-}
+  .er-btn-secondary:not(:disabled):active,
+  .er-btn-toggle:not(:disabled):active {
+    transform: scale(0.97);
+  }
 
-.dark .border-slate-200,
-.dark .border-slate-200\/90,
-.dark .border-slate-100,
-.dark .border-slate-300 {
-  border-color: #1E293B !important;
-}
+  @keyframes erHoverShake {
+    0%, 100% { transform: translateX(0); }
+    30% { transform: translateX(-2px); }
+    65% { transform: translateX(2px); }
+  }
+  .er-btn-danger:not(:disabled):hover {
+    animation: erHoverShake 180ms ease-out 1;
+  }
+  .er-btn-danger:not(:disabled):active {
+    transform: scale(0.97);
+  }
 
-.dark .text-slate-900 {
-  color: #F8FAFC !important;
-}
+  @keyframes erPulseOnce {
+    0% { box-shadow: 0 0 0 0 rgba(43, 213, 119, 0.45); }
+    70% { box-shadow: 0 0 0 10px rgba(43, 213, 119, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+  }
+  .er-btn-pulse-once {
+    animation: erPulseOnce 1.8s ease-out 1 forwards;
+  }
 
-.dark .text-slate-800 {
-  color: #F1F5F9 !important;
-}
+  @keyframes erCheckMorph {
+    0% { opacity: 0; transform: scale(0.6); }
+    60% { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .er-check-morph {
+    animation: erCheckMorph 400ms ease-out forwards;
+  }
 
-.dark .text-slate-700 {
-  color: #CBD5E1 !important;
-}
-
-.dark .text-slate-600 {
-  color: #94A3B8 !important;
-}
-
-.dark .text-slate-500 {
-  color: #94A3B8 !important;
-}
-
-.dark .text-slate-400 {
-  color: #64748B !important;
-}
-
-.dark input,
-.dark textarea,
-.dark select {
-  background-color: #121824 !important;
-  color: #F8FAFC !important;
-  border-color: #334155 !important;
-}
-
-.dark input::placeholder,
-.dark textarea::placeholder {
-  color: #94A3B8 !important;
+  .er-tile-lift:hover {
+    transform: translateY(-2px);
+  }
 }
 
 @layer utilities {

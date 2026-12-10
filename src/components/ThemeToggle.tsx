@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
-import { Sun, Moon } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 
 interface ThemeToggleProps {
-  variant?: 'icon' | 'pill';
+  variant?: 'icon' | 'appearance';
   className?: string;
 }
 
@@ -17,72 +17,71 @@ export function ThemeToggle({ variant = 'icon', className = '' }: ThemeTogglePro
     setMounted(true);
   }, []);
 
-  if (!mounted) {
+  if (variant === 'appearance') {
+    const activeChoice = mounted ? theme || 'system' : 'system';
+    const options: { value: 'light' | 'dark' | 'system'; label: string }[] = [
+      { value: 'light', label: 'Light' },
+      { value: 'dark', label: 'Dark' },
+      { value: 'system', label: 'System' },
+    ];
+
     return (
       <div
-        className={`w-9 h-9 rounded-xl border border-slate-200 bg-white/50 animate-pulse ${className}`}
-        aria-hidden="true"
-      />
-    );
-  }
-
-  const isDark = resolvedTheme === 'dark' || theme === 'dark';
-
-  const toggleTheme = () => {
-    setTheme(isDark ? 'light' : 'dark');
-  };
-
-  if (variant === 'pill') {
-    return (
-      <div
-        className={`inline-flex items-center p-1 rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-900 ${className}`}
         role="group"
-        aria-label="Day and Night mode selector"
+        aria-label="Appearance theme"
+        className={`inline-flex items-center rounded-er-control border border-er-border bg-er-surface p-1 gap-1 ${className}`}
       >
-        <button
-          type="button"
-          onClick={() => setTheme('light')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            !isDark
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-          title="Switch to Day Mode"
-        >
-          <Sun className="w-3.5 h-3.5 text-amber-500" />
-          <span>Day</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTheme('dark')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-            isDark
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-          title="Switch to Night Mode"
-        >
-          <Moon className="w-3.5 h-3.5 text-blue-200" />
-          <span>Night</span>
-        </button>
+        {options.map((opt) => {
+          const isActive = activeChoice === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setTheme(opt.value)}
+              className={[
+                'min-h-[40px] px-4 rounded-er-badge text-sm font-semibold transition-colors',
+                'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                isActive
+                  ? 'bg-[var(--accent)] text-[var(--accent-text)]'
+                  : 'text-er-text hover:bg-er-surface-hover',
+              ].join(' ')}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
       </div>
     );
   }
 
+  const isDark = mounted && resolvedTheme === 'dark';
+
   return (
     <button
       type="button"
-      onClick={toggleTheme}
-      aria-label={isDark ? 'Switch to Day mode' : 'Switch to Night mode'}
-      title={isDark ? 'Switch to Day mode' : 'Switch to Night mode'}
-      className={`relative w-9 h-9 flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-all shadow-sm active:scale-95 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${className}`}
+      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label={isDark ? 'Switch to day mode' : 'Switch to night mode'}
+      aria-pressed={isDark}
+      className={[
+        'relative min-w-[44px] min-h-[44px] rounded-er-control border border-er-border bg-er-surface text-er-text',
+        'inline-flex items-center justify-center hover:bg-er-surface-hover',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+        className,
+      ].join(' ')}
     >
-      {isDark ? (
-        <Sun className="w-4 h-4 text-amber-400 transition-transform duration-200 rotate-0 scale-100" />
-      ) : (
-        <Moon className="w-4 h-4 text-slate-700 transition-transform duration-200 rotate-0 scale-100" />
-      )}
+      <Sun
+        aria-hidden="true"
+        className={`w-[18px] h-[18px] er-theme-icon ${
+          isDark ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
+        }`}
+      />
+      <Moon
+        aria-hidden="true"
+        className={`w-[18px] h-[18px] absolute er-theme-icon ${
+          isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
+        }`}
+      />
     </button>
   );
 }

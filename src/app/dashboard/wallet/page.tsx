@@ -247,7 +247,7 @@ function WalletContent() {
           >
             Request Payout
           </ErButton>
-          <ErButton variant="primary" onClick={() => setIsAddFundsOpen(true)}>
+          <ErButton variant="primary" pulseOnce onClick={() => setIsAddFundsOpen(true)}>
             Top Up Balance
           </ErButton>
         </div>

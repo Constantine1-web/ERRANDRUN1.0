@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { useAppStore } from '@/lib/store';
 import toast from 'react-hot-toast';
 import { ErButton, ErCard, ErFormField, ErInput } from '@/components/er';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -77,6 +78,15 @@ export default function SettingsPage() {
             </Link>
           </div>
         </form>
+      </ErCard>
+
+      {/* Appearance */}
+      <ErCard padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-bold text-er-text">Appearance</h2>
+          <p className="text-xs text-er-muted">Choose Light, Dark, or follow your System setting.</p>
+        </div>
+        <ThemeToggle variant="appearance" />
       </ErCard>
 
       {/* Notification Preferences */}

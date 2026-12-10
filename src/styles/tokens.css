@@ -1,8 +1,6 @@
 /* =====================================================================
- * ERRANDRUN 1.0 — Extracted Design System Tokens (Single Source of Truth)
- * Derived directly from the Errand Run UI PDF specifications.
- * All UI screens and shared components MUST reference these tokens
- * (via Tailwind `er-*` utilities or `var(--er-*)`) — no hard-coded hex.
+ * ERRANDRUN 1.0 — Design System Tokens (:root Light & [data-theme="dark"])
+ * Single Source of Truth — zero hard-coded colours in components.
  * ===================================================================== */
 
 :root {
@@ -10,46 +8,49 @@
   --font-dm-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-dm-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Brand & Surfaces */
-  --er-navy: #0B1826;
-  --er-navy-elevated: #142638;
-  --er-navy-card: #172B40;
-  --er-navy-muted: #9BB0C4;
-  --er-navy-subtle: #647A8F;
+  /* Core Theme Tokens (Light) */
+  --page-bg: #F3F5F4;
+  --surface: #FFFFFF;
+  --surface-hover: #F8FAFA;
+  --surface-raised: #FFFFFF;
+  --sidebar-bg: #0B1826;
+  --sidebar-elevated: #142638;
+  --sidebar-card: #172B40;
+  --sidebar-text: #C5D0DA;
+  --sidebar-text-strong: #FFFFFF;
+  --border: #DDE3E1;
+  --border-input: #D4DCDA;
+  --border-sidebar: rgba(255, 255, 255, 0.08);
+  --divider: #EEF1F0;
+  --text: #0F1B2D;
+  --text-muted: #566676;
+  --accent: #2BD577;
+  --accent-hover: #22C168;
+  --accent-text: #0B1826;
+  --link: #0B6B3A;
+  --success-bg: #E0F5E8;
+  --success-text: #0B6B3A;
+  --danger: #DC2626;
+  --danger-hover: #B91C1C;
+  --danger-bg: #FCE8E6;
+  --danger-text: #A12A1F;
+  --neutral-bg: #E8EDF0;
+  --neutral-text: #3A4A5A;
+  --warn-border: #D99B38;
+  --warn-text: #8A500B;
+  --gold-soft: #FEF3D6;
+  --gold-text: #7C5208;
+  --map-bg: #E3ECE6;
 
-  /* Primary Accent Green */
-  --er-green: #2BD577;
-  --er-green-hover: #22C168;
-  --er-green-text: #118A4B;
-  --er-green-soft: #E7F9EF;
-  --er-green-banner-text: #116A3B;
-
-  /* Canvas & Cards */
-  --er-bg: #F3F5F4;
-  --er-surface: #FFFFFF;
-  --er-surface-hover: #F8FAFA;
-  --er-border: #E3E8E6;
-  --er-border-input: #D4DCDA;
-  --er-divider: #EEF1F0;
-  --er-map-bg: #E3ECE6;
-
-  /* Typography Ink */
-  --er-text: #0B1826;
-  --er-text-muted: #566676;
-  --er-text-subtle: #7B8A97;
-  --er-text-inverse: #FFFFFF;
-
-  /* Semantic Statuses */
-  --er-done-bg: #EEF1F3;
-  --er-done-text: #4A5B6B;
-  --er-danger: #DC2626;
-  --er-danger-hover: #B91C1C;
-  --er-danger-soft: #FDECEC;
-  --er-danger-text: #C83232;
-  --er-warn-border: #D99B38;
-  --er-warn-text: #B4690E;
-  --er-gold-soft: #FEF3D6;
-  --er-gold-text: #7C5208;
+  /* Elevation & Z-Index */
+  --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.06);
+  --shadow-topbar: 0 2px 8px rgba(15, 27, 45, 0.06);
+  --shadow-modal: 0 20px 50px rgba(11, 24, 38, 0.18);
+  --backdrop: rgba(0, 0, 0, 0.5);
+  --z-topbar: 20;
+  --z-sidebar: 30;
+  --z-modal: 50;
+  --z-toast: 60;
 
   /* Layout & Radii */
   --er-sidebar-width: 248px;
@@ -57,7 +58,84 @@
   --er-radius-control: 10px;
   --er-radius-badge: 8px;
 
-  /* Elevation */
-  --er-shadow-modal: 0 20px 50px rgba(11, 24, 38, 0.18);
-  --er-backdrop: rgba(11, 24, 38, 0.55);
+  /* Semantic Aliases for Tailwind `er-*` Utilities */
+  --er-navy: var(--sidebar-bg);
+  --er-navy-elevated: var(--sidebar-elevated);
+  --er-navy-card: var(--sidebar-card);
+  --er-navy-muted: var(--sidebar-text);
+  --er-navy-subtle: #647A8F;
+  --er-green: var(--accent);
+  --er-green-hover: var(--accent-hover);
+  --er-green-text: var(--link);
+  --er-green-soft: var(--success-bg);
+  --er-green-banner-text: var(--success-text);
+  --er-bg: var(--page-bg);
+  --er-surface: var(--surface);
+  --er-surface-hover: var(--surface-hover);
+  --er-surface-raised: var(--surface-raised);
+  --er-border: var(--border);
+  --er-border-input: var(--border-input);
+  --er-border-sidebar: var(--border-sidebar);
+  --er-divider: var(--divider);
+  --er-map-bg: var(--map-bg);
+  --er-text: var(--text);
+  --er-text-muted: var(--text-muted);
+  --er-text-subtle: var(--text-muted);
+  --er-text-inverse: #FFFFFF;
+  --er-done-bg: var(--neutral-bg);
+  --er-done-text: var(--neutral-text);
+  --er-danger: var(--danger);
+  --er-danger-hover: var(--danger-hover);
+  --er-danger-soft: var(--danger-bg);
+  --er-danger-text: var(--danger-text);
+  --er-warn-border: var(--warn-border);
+  --er-warn-text: var(--warn-text);
+  --er-gold-soft: var(--gold-soft);
+  --er-gold-text: var(--gold-text);
+  --er-shadow-modal: var(--shadow-modal);
+  --er-backdrop: var(--backdrop);
+}
+
+[data-theme='dark'] {
+  --page-bg: #0A111B;
+  --surface: #152335;
+  --surface-hover: #1A2B41;
+  --surface-raised: #1B2D43;
+  --sidebar-bg: #060C14;
+  --sidebar-elevated: #101B29;
+  --sidebar-card: #152335;
+  --sidebar-text: #B4C2CF;
+  --sidebar-text-strong: #EAF0F5;
+  --border: #28394D;
+  --border-input: #344962;
+  --border-sidebar: #1F2E40;
+  --divider: #22344A;
+  --text: #EAF0F5;
+  --text-muted: #A3B3C2;
+  --accent: #2BD577;
+  --accent-hover: #22C168;
+  --accent-text: #0B1826;
+  --link: #4BE08D;
+  --success-bg: #123B28;
+  --success-text: #6BE8A0;
+  --danger: #DC2626;
+  --danger-hover: #B91C1C;
+  --danger-bg: #3F1A18;
+  --danger-text: #FF9D94;
+  --neutral-bg: #22344A;
+  --neutral-text: #C5D0DA;
+  --warn-border: #E5A93C;
+  --warn-text: #FCD34D;
+  --gold-soft: #3A2C12;
+  --gold-text: #FDE68A;
+  --map-bg: #162436;
+
+  --shadow-card: none;
+  --shadow-topbar: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --backdrop: rgba(0, 0, 0, 0.5);
+
+  --er-navy: #0B1826;
+  --er-navy-subtle: #9BB0C4;
+  --er-text-inverse: #EAF0F5;
 }

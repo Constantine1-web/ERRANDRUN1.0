@@ -70,6 +70,7 @@ function NewErrandContent() {
   // CampusPass + submission state
   const [hasCampusPass, setHasCampusPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [createdSuccess, setCreatedSuccess] = useState(false);
   const [insufficientModal, setInsufficientModal] = useState<{ open: boolean; message: string }>({
     open: false,
     message: '',
@@ -183,8 +184,11 @@ function NewErrandContent() {
         throw new Error(data?.error || 'Failed to create errand');
       }
 
+      setCreatedSuccess(true);
       toast.success('Errand requested! Escrow secured.');
-      router.push(`/dashboard/user/errand/${data.errandId}?created=1`);
+      setTimeout(() => {
+        router.push(`/dashboard/user/errand/${data.errandId}?created=1`);
+      }, 420);
     } catch (err: any) {
       toast.error(err?.message || 'Could not submit errand');
       setSubmitting(false);
@@ -520,7 +524,14 @@ function NewErrandContent() {
             Continue
           </ErButton>
         ) : (
-          <ErButton variant="primary" isLoading={submitting} onClick={handleSubmit}>
+          <ErButton
+            variant="primary"
+            pulseOnce
+            isLoading={submitting}
+            loadingLabel="Requesting…"
+            isSuccess={createdSuccess}
+            onClick={handleSubmit}
+          >
             Confirm &amp; Request
           </ErButton>
         )}

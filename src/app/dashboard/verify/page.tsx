@@ -155,7 +155,14 @@ export default function VerificationPage() {
             />
           </ErFormField>
 
-          <ErButton type="submit" variant="primary" fullWidth isLoading={submitting}>
+          <ErButton
+            type="submit"
+            variant="primary"
+            fullWidth
+            isLoading={submitting}
+            loadingLabel="Submitting…"
+            isSuccess={submitted}
+          >
             Submit for verification
           </ErButton>
 
