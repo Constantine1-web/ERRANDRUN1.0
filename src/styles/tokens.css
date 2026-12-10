@@ -6,6 +6,10 @@
  * ===================================================================== */
 
 :root {
+  /* Typography */
+  --font-dm-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-dm-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+
   /* Brand & Surfaces */
   --er-navy: #0B1826;
   --er-navy-elevated: #142638;
