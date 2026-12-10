@@ -1,534 +1,570 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
-import { calculatePricing, calculateDistance, estimateQueueComplexity, formatCurrency } from '@/utils/pricing';
-import type { ErrandCategory, ErrandPriority } from '@/types';
+import { calculateDistance, calculatePricing, formatCurrency } from '@/utils/pricing';
+import type { ErrandCategory } from '@/types';
 import toast from 'react-hot-toast';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  MapPin, Utensils, Printer, Clock, Package, ArrowRight, ShieldCheck, Zap,
-  CheckCircle2, Navigation, MoreHorizontal, ArrowLeft, Building2, Map, Check
-} from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { MapPicker } from '@/components/MapPicker';
+import {
+  ErBanner,
+  ErButton,
+  ErCard,
+  ErFormField,
+  ErInput,
+  ErModal,
+  ErStepper,
+  ErTextarea,
+} from '@/components/er';
 
-function ErrandBookingContent() {
+const WIZARD_STEPS = [
+  { number: 1, label: 'The Basics' },
+  { number: 2, label: 'Pickup' },
+  { number: 3, label: 'Dropoff' },
+  { number: 4, label: 'Preferences' },
+  { number: 5, label: 'Review & Pay' },
+];
+
+const CATEGORIES: { label: string; value: ErrandCategory }[] = [
+  { label: 'Food & Meals', value: 'food_delivery' },
+  { label: 'Printing & Documents', value: 'academic' },
+  { label: 'Queue Stand-in', value: 'campus_errand' },
+  { label: 'Shopping Assistance', value: 'personal' },
+  { label: 'Deliveries', value: 'personal' },
+  { label: 'Administrative Errands', value: 'custom' },
+];
+
+function NewErrandContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialCategory = (searchParams.get('category') as ErrandCategory) || 'food_delivery';
 
-  // Wizard State
   const [step, setStep] = useState(1);
 
-  // Form State
-  const [category, setCategory] = useState<ErrandCategory>(initialCategory);
+  // Step 1
+  const [selectedCategoryLabel, setSelectedCategoryLabel] = useState('Food & Meals');
+  const [category, setCategory] = useState<ErrandCategory>('food_delivery');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+
+  // Step 2 (Pickup)
   const [pickupLocation, setPickupLocation] = useState('');
-  const [deliveryLocation, setDeliveryLocation] = useState('');
-  const [pickupLat, setPickupLat] = useState<number | null>(null);
-  const [pickupLng, setPickupLng] = useState<number | null>(null);
-  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
-  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
-  const [priority, setPriority] = useState<ErrandPriority>('normal');
-  const [hasQueue, setHasQueue] = useState(false);
-  const [isBulkyItem, setIsBulkyItem] = useState(false);
-  const [itemBudget, setItemBudget] = useState<number>(0);
+  const [nearbyLandmark, setNearbyLandmark] = useState('');
+  const [pickupInstructions, setPickupInstructions] = useState('');
+  const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
+
+  // Step 3 (Dropoff)
+  const [dropoffLocation, setDropoffLocation] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [deliveryInstructions, setDeliveryInstructions] = useState('');
+
+  // Step 4 (Preferences)
+  const [expressDelivery, setExpressDelivery] = useState(false);
+  const [heavyBulky, setHeavyBulky] = useState(false);
+  const [itemBudgetInput, setItemBudgetInput] = useState('0');
+
+  // CampusPass + submission state
   const [hasCampusPass, setHasCampusPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  // Map Modal
-  const [mapModalOpen, setMapModalOpen] = useState<'pickup' | 'delivery' | null>(null);
+  const [insufficientModal, setInsufficientModal] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: '',
+  });
 
   useEffect(() => {
-    const paramCat = searchParams.get('category') as ErrandCategory;
-    if (paramCat) setCategory(paramCat);
+    const paramCat = searchParams.get('category') as ErrandCategory | null;
+    const paramQ = searchParams.get('q');
+    if (paramQ) setTitle(paramQ);
+    if (paramCat) {
+      const match = CATEGORIES.find((c) => c.value === paramCat);
+      if (match) {
+        setCategory(match.value);
+        setSelectedCategoryLabel(match.label);
+      }
+    }
   }, [searchParams]);
 
   useEffect(() => {
     authFetch('/api/subscriptions/campus-pass')
-      .then((res) => res.json())
+      .then((r) => r.json())
       .then((data) => {
-        if (data?.success && data?.activePass) {
-          setHasCampusPass(true);
-        }
+        if (data?.success && data?.activePass) setHasCampusPass(true);
       })
       .catch(() => {});
   }, []);
 
+  const itemBudget = useMemo(() => {
+    const n = Number(itemBudgetInput || 0);
+    return Number.isFinite(n) && n > 0 ? Math.min(100000, Math.round(n)) : 0;
+  }, [itemBudgetInput]);
+
+  // Pricing display aligned with PDF business rules:
+  // Distance fare + Bulky surcharge + Express surge (₦200 unless CampusPass) + Item Purchase Budget
   const distanceKm = useMemo(() => {
-    if (pickupLat && pickupLng && deliveryLat && deliveryLng) {
-      return calculateDistance(pickupLat, pickupLng, deliveryLat, deliveryLng);
-    }
+    if (pickupCoords) return calculateDistance(pickupCoords.lat, pickupCoords.lng, 5.0405, 7.9878);
     return 1.0;
-  }, [pickupLat, pickupLng, deliveryLat, deliveryLng]);
+  }, [pickupCoords]);
 
   const pricing = useMemo(() => {
-    return calculatePricing(category, priority, distanceKm, hasQueue, false, isBulkyItem, undefined, hasCampusPass);
-  }, [category, priority, distanceKm, hasQueue, isBulkyItem, hasCampusPass]);
+    const baseCalc = calculatePricing(category, 'normal', distanceKm, false, false, heavyBulky, 12, hasCampusPass);
+    const distanceFare = baseCalc.baseFee;
+    const bulkySurcharge = heavyBulky ? baseCalc.bulkyItemSurcharge : 0;
+    const expressSurge = !hasCampusPass && expressDelivery ? 200 : 0;
+    const deliveryFare = distanceFare + bulkySurcharge + expressSurge;
+    const totalEscrow = deliveryFare + itemBudget;
+    const runnerDeliveryPayout = Math.round(deliveryFare * 0.8);
+    return { distanceFare, bulkySurcharge, expressSurge, deliveryFare, totalEscrow, runnerDeliveryPayout };
+  }, [category, distanceKm, heavyBulky, expressDelivery, hasCampusPass, itemBudget]);
 
-  useEffect(() => {
-    if (pickupLocation) {
-      setHasQueue(estimateQueueComplexity(pickupLocation));
+  const handleContinue = () => {
+    if (step === 1 && title.trim().length < 3) {
+      toast.error('Please enter a title (at least 3 characters).');
+      return;
     }
-  }, [pickupLocation]);
-
-  const categories = [
-    { id: 'food_delivery', title: 'Food & Meals', icon: Utensils },
-    { id: 'academic', title: 'Print & Handouts', icon: Printer },
-    { id: 'campus_errand', title: 'Queue Standing', icon: Clock },
-    { id: 'personal', title: 'Package / Dorm', icon: Package },
-    { id: 'custom', title: 'Others', icon: MoreHorizontal },
-  ];
-
-  const quickLandmarks = [
-    { label: '🏛️ Main Gate', name: 'Main Campus Gate', lat: 5.0385, lng: 7.9892 },
-    { label: '📚 Library', name: 'University Central Library', lat: 5.0392, lng: 7.9880 },
-    { label: '⚙️ Engineering', name: 'Faculty of Engineering', lat: 5.0410, lng: 7.9865 },
-    { label: '🍲 Cafeteria', name: 'Central Cafeteria', lat: 5.0405, lng: 7.9878 },
-    { label: '🛏️ Hall 6', name: 'Hall 6 Hostels', lat: 5.0438, lng: 7.9870 },
-  ];
-
-  const handleNext = () => {
-    if (step === 1 && title.trim().length < 3) return toast.error("Please enter what you need done.");
-    if (step === 2 && pickupLocation.trim().length < 2) return toast.error("Please enter a pickup location.");
-    if (step === 3 && deliveryLocation.trim().length < 2) return toast.error("Please enter a delivery location.");
-    setStep((s) => Math.min(s + 1, 5));
+    if (step === 2 && pickupLocation.trim().length < 2) {
+      toast.error('Please enter a pickup location.');
+      return;
+    }
+    if (step === 3 && dropoffLocation.trim().length < 2) {
+      toast.error('Please enter a dropoff location.');
+      return;
+    }
+    setStep((prev) => Math.min(prev + 1, 5));
   };
-
-  const handleBack = () => setStep((s) => Math.max(s - 1, 1));
 
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData?.user) {
-        toast.error('Please sign in to dispatch an errand');
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast.error('Please sign in first.');
         router.push('/login');
         return;
       }
 
-      const payload = {
-        requester_id: userData.user.id,
-        category,
-        title: title.trim(),
-        description: description.trim() || 'No additional notes provided.',
-        pickup_location: pickupLocation.trim(),
-        delivery_location: deliveryLocation.trim(),
-        pickup_coordinates: pickupLat && pickupLng ? { lat: pickupLat, lng: pickupLng } : null,
-        delivery_coordinates: deliveryLat && deliveryLng ? { lat: deliveryLat, lng: deliveryLng } : null,
-        priority,
-        has_queue: hasQueue,
-        is_bulky: isBulkyItem,
-        item_budget: itemBudget,
-      };
+      const combinedNotes = [
+        nearbyLandmark && `Landmark: ${nearbyLandmark}`,
+        pickupInstructions && `Pickup: ${pickupInstructions}`,
+        deliveryInstructions && `Delivery: ${deliveryInstructions}`,
+      ]
+        .filter(Boolean)
+        .join(' | ');
 
-      const res = await authFetch('/api/errands/create', { method: 'POST', body: JSON.stringify(payload) });
+      const res = await authFetch('/api/errands/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          category,
+          title: title.trim(),
+          description: description.trim() || selectedCategoryLabel,
+          pickup_location: pickupLocation.trim(),
+          delivery_location: dropoffLocation.trim(),
+          pickup_coordinates: pickupCoords,
+          priority: expressDelivery ? 'urgent' : 'normal',
+          has_queue: selectedCategoryLabel === 'Queue Stand-in',
+          is_bulky: heavyBulky,
+          item_budget: itemBudget,
+          notes: combinedNotes || undefined,
+          guest_name: recipientName.trim() || undefined,
+          guest_phone: recipientPhone.trim() || undefined,
+        }),
+      });
       const data = await res.json();
-      
+
       if (!res.ok || !data.success) {
-        toast.error(data.error || 'Failed to dispatch errand');
-        setSubmitting(false);
-        return;
+        if (data?.error?.toLowerCase().includes('insufficient')) {
+          setInsufficientModal({ open: true, message: data.error });
+          setSubmitting(false);
+          return;
+        }
+        throw new Error(data?.error || 'Failed to create errand');
       }
 
-      toast.success('Runner requested! Escrow secured.');
-      router.push(`/dashboard/user/errand/${data.errandId}`);
+      toast.success('Errand requested! Escrow secured.');
+      router.push(`/dashboard/user/errand/${data.errandId}?created=1`);
     } catch (err: any) {
-      console.warn(err);
-      toast.error(err?.message || 'Failed to dispatch errand');
+      toast.error(err?.message || 'Could not submit errand');
       setSubmitting(false);
     }
   };
 
-  const renderStepIndicator = () => (
-    <div className="mb-8">
-      <div className="flex justify-between items-end mb-2">
-        <h2 className="text-sm font-bold text-slate-500 uppercase tracking-wider">Step {step} of 5</h2>
-        <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 rounded-md">
-          {step === 1 && "The Basics"}
-          {step === 2 && "Pickup"}
-          {step === 3 && "Dropoff"}
-          {step === 4 && "Preferences"}
-          {step === 5 && "Review & Pay"}
-        </span>
-      </div>
-      <div className="flex gap-2">
-        {[1, 2, 3, 4, 5].map((idx) => (
-          <div key={idx} className="h-1.5 flex-1 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <motion.div
-              className="h-full bg-blue-600 dark:bg-blue-500"
-              initial={{ width: 0 }}
-              animate={{ width: step >= idx ? '100%' : '0%' }}
-              transition={{ duration: 0.3 }}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  const currentHeading = WIZARD_STEPS[step - 1]?.label ?? 'New errand';
 
   return (
-    <div className="max-w-2xl mx-auto py-8 sm:py-12 px-4">
-      {renderStepIndicator()}
-      
-      <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden min-h-[420px] flex flex-col relative">
-        <div className="p-6 sm:p-8 flex-1">
-          <AnimatePresence mode="wait">
-            
-            {/* STEP 1: BASICS */}
-            {step === 1 && (
-              <motion.div key="step1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-6">
-                <div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">What do you need?</h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Select a category and briefly describe the task.</p>
-                </div>
-                
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {categories.map((c) => {
-                    const Icon = c.icon;
-                    const isSelected = category === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => setCategory(c.id as ErrandCategory)}
-                        className={`p-4 rounded-2xl border text-left transition-all ${
-                          isSelected 
-                            ? 'bg-blue-50 border-blue-600 text-blue-700 dark:bg-blue-900/20 dark:border-blue-500 dark:text-blue-400 shadow-sm ring-1 ring-blue-600 dark:ring-blue-500' 
-                            : 'bg-white border-slate-200 hover:border-slate-300 text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300'
-                        }`}
-                      >
-                        <Icon className={`w-5 h-5 mb-3 ${isSelected ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`} />
-                        <span className="text-xs font-bold block">{c.title}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 block">Title</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Pick up 2 plates of Jollof rice"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="w-full h-12 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-all"
-                      autoFocus
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5 block">Instructions (Optional)</label>
-                    <textarea
-                      rows={2}
-                      placeholder="Specific vendors, phone numbers, or room details..."
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 focus:border-transparent outline-none transition-all resize-none"
-                    />
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 2: PICKUP */}
-            {step === 2 && (
-              <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-6">
-                <div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Where from?</h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Where should the runner go to start the errand?</p>
-                </div>
-                
-                <div className="space-y-3">
-                  <div className="relative">
-                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                    <input
-                      type="text"
-                      placeholder="Enter pickup location (e.g. Faculty of Science)"
-                      value={pickupLocation}
-                      onChange={(e) => setPickupLocation(e.target.value)}
-                      className="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 outline-none transition-all"
-                      autoFocus
-                    />
-                  </div>
-                  
-                  <button onClick={() => setMapModalOpen('pickup')} className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
-                    <Map className="w-4 h-4" /> Pick from Map
-                  </button>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3 block">Quick Campus Landmarks</label>
-                  <div className="flex flex-wrap gap-2">
-                    {quickLandmarks.map((lm) => (
-                      <button
-                        key={lm.label}
-                        onClick={() => {
-                          setPickupLocation(lm.name);
-                          setPickupLat(lm.lat);
-                          setPickupLng(lm.lng);
-                        }}
-                        className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 hover:border-blue-600 dark:hover:border-blue-500 transition-colors"
-                      >
-                        {lm.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 3: DROPOFF */}
-            {step === 3 && (
-              <motion.div key="step3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-6">
-                <div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Where to?</h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Where should the runner deliver it?</p>
-                </div>
-                
-                <div className="space-y-3">
-                  <div className="relative">
-                    <Navigation className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-blue-500" />
-                    <input
-                      type="text"
-                      placeholder="Enter delivery location (e.g. Hostel B, Room 12)"
-                      value={deliveryLocation}
-                      onChange={(e) => setDeliveryLocation(e.target.value)}
-                      className="w-full h-14 pl-12 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-blue-600 outline-none transition-all"
-                      autoFocus
-                    />
-                  </div>
-                  
-                  <button onClick={() => setMapModalOpen('delivery')} className="w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
-                    <Map className="w-4 h-4" /> Pick from Map
-                  </button>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3 block">Quick Campus Landmarks</label>
-                  <div className="flex flex-wrap gap-2">
-                    {quickLandmarks.map((lm) => (
-                      <button
-                        key={lm.label}
-                        onClick={() => {
-                          setDeliveryLocation(lm.name);
-                          setDeliveryLat(lm.lat);
-                          setDeliveryLng(lm.lng);
-                        }}
-                        className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 hover:border-blue-600 dark:hover:border-blue-500 transition-colors"
-                      >
-                        {lm.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 4: PREFERENCES */}
-            {step === 4 && (
-              <motion.div key="step4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-6">
-                <div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Preferences</h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Any special conditions for this run?</p>
-                </div>
-                
-                <div className="space-y-3">
-                  <button
-                    onClick={() => setPriority(priority === 'normal' ? 'urgent' : 'normal')}
-                    className={`w-full p-4 rounded-2xl border text-left flex items-start gap-4 transition-all ${
-                      priority === 'urgent' 
-                        ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-400 dark:bg-amber-900/20 dark:border-amber-500/50' 
-                        : 'bg-white border-slate-200 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700'
-                    }`}
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${priority === 'urgent' ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20' : 'bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-400'}`}>
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className={`font-bold text-sm ${priority === 'urgent' ? 'text-amber-900 dark:text-amber-400' : 'text-slate-900 dark:text-white'}`}>Express Delivery</h3>
-                      <p className={`text-xs mt-1 ${priority === 'urgent' ? 'text-amber-700 dark:text-amber-500' : 'text-slate-500 dark:text-slate-400'}`}>Prioritize my errand. Runner will drop everything else (+20% fee).</p>
-                    </div>
-                    {priority === 'urgent' && <CheckCircle2 className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
-                  </button>
-
-                  <button
-                    onClick={() => setIsBulkyItem(!isBulkyItem)}
-                    className={`w-full p-4 rounded-2xl border text-left flex items-start gap-4 transition-all ${
-                      isBulkyItem 
-                        ? 'bg-blue-50 border-blue-400 ring-1 ring-blue-400 dark:bg-blue-900/20 dark:border-blue-500/50' 
-                        : 'bg-white border-slate-200 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700'
-                    }`}
-                  >
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isBulkyItem ? 'bg-blue-100 text-blue-600 dark:bg-blue-500/20' : 'bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-400'}`}>
-                      <Package className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className={`font-bold text-sm ${isBulkyItem ? 'text-blue-900 dark:text-blue-400' : 'text-slate-900 dark:text-white'}`}>Heavy / Bulky Item</h3>
-                      <p className={`text-xs mt-1 ${isBulkyItem ? 'text-blue-700 dark:text-blue-500' : 'text-slate-500 dark:text-slate-400'}`}>Requires a shuttle/keke or special handling (+₦300).</p>
-                    </div>
-                    {isBulkyItem && <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
-                  </button>
-
-                  {/* Two-Bucket Escrow: Optional Item Purchase Budget */}
-                  <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-3">
-                    <div>
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">Item Purchase Budget (Optional)</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Need the runner to buy food, handouts, or items? Escrow the estimated cost here—unused change is refunded automatically on PIN delivery.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {[0, 1500, 3000, 5000].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setItemBudget(preset)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
-                            itemBudget === preset
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500'
-                          }`}
-                        >
-                          {preset === 0 ? 'No Purchase (₦0)' : formatCurrency(preset)}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">₦</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100000}
-                        step={100}
-                        value={itemBudget || ''}
-                        onChange={(e) => setItemBudget(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))}
-                        placeholder="Custom item budget (e.g. 2500)"
-                        className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 5: REVIEW & PAY */}
-            {step === 5 && (
-              <motion.div key="step5" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-6">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Check className="w-8 h-8" />
-                  </div>
-                  <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Ready to go!</h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Review the upfront fare. Funds will be held securely in escrow.</p>
-                </div>
-                
-                <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-100 dark:border-slate-700">
-                  <div className="text-center mb-6">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                      {itemBudget > 0 ? 'Total Escrow Hold' : 'Total Errand Fare'}
-                    </span>
-                    <span className="text-4xl font-black text-slate-900 dark:text-white font-mono">
-                      {formatCurrency(pricing.totalFee + itemBudget)}
-                    </span>
-                  </div>
-
-                  <div className="space-y-3 text-sm">
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>Distance ({distanceKm <= 1.0 ? '1km Campus Standard' : `${distanceKm.toFixed(1)}km`})</span>
-                      <span className="font-mono text-slate-900 dark:text-white">{formatCurrency(pricing.baseFee)}</span>
-                    </div>
-                    {isBulkyItem && (
-                      <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                        <span>Bulky Item Surcharge</span>
-                        <span className="font-mono text-slate-900 dark:text-white">{formatCurrency(pricing.bulkyItemSurcharge)}</span>
-                      </div>
-                    )}
-                    {priority === 'urgent' && (
-                      <div className="flex justify-between text-amber-600 dark:text-amber-400 font-medium">
-                        <span>Express Surge (+20%)</span>
-                        <span className="font-mono text-amber-700 dark:text-amber-500">Applied</span>
-                      </div>
-                    )}
-                    {itemBudget > 0 && (
-                      <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
-                        <span>Item Purchase Budget (Escrowed)</span>
-                        <span className="font-mono">{formatCurrency(itemBudget)}</span>
-                      </div>
-                    )}
-                    {hasCampusPass && (
-                      <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                        <span>CampusPass Active</span>
-                        <span className="font-mono">0% Surge • 10% Fee</span>
-                      </div>
-                    )}
-                    <div className="pt-3 border-t border-slate-200 dark:border-slate-700 flex justify-between font-bold text-emerald-600 dark:text-emerald-400">
-                      <span>Runner Delivery Payout (80%)</span>
-                      <span className="font-mono">{formatCurrency(pricing.runnerAmount)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50 flex gap-3 text-sm text-blue-800 dark:text-blue-300">
-                  <ShieldCheck className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400" />
-                  <p><strong>Escrow Protected.</strong> Your money is held safely and only released when you provide the 4-digit PIN upon delivery.</p>
-                </div>
-              </motion.div>
-            )}
-
-          </AnimatePresence>
-        </div>
-
-        {/* BOTTOM NAVIGATION BAR */}
-        <div className="p-4 sm:p-6 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between mt-auto">
-          {step > 1 ? (
-            <button onClick={handleBack} className="px-6 py-3 rounded-full text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
-              Back
-            </button>
-          ) : (
-            <div></div> // empty spacer
-          )}
-
-          {step < 5 ? (
-            <Button onClick={handleNext} variant="primary" className="px-8 h-12 rounded-full font-bold shadow-md">
-              Next <ArrowRight className="w-4 h-4 ml-1" />
-            </Button>
-          ) : (
-            <Button onClick={handleSubmit} isLoading={submitting} variant="primary" className="px-8 h-12 rounded-full font-black shadow-lg bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 border-none">
-              Confirm & Request <ArrowRight className="w-4 h-4 ml-1" />
-            </Button>
-          )}
-        </div>
+    <div className="space-y-6">
+      {/* Breadcrumb + Page Title */}
+      <div className="space-y-1">
+        <p className="text-sm text-er-muted">
+          <Link href="/dashboard/errands" className="hover:underline">
+            Activity
+          </Link>{' '}
+          / New errand
+        </p>
+        <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+          {currentHeading}
+        </h1>
       </div>
 
-      {mapModalOpen && (
+      {/* 5-Step Progress Bar */}
+      <ErStepper steps={WIZARD_STEPS} currentStep={step} />
+
+      {/* STEP 1: The Basics */}
+      {step === 1 && (
+        <ErCard padding="lg" className="space-y-6">
+          <div className="space-y-2.5">
+            <span className="block text-sm font-bold text-er-text">Category</span>
+            <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Errand category">
+              {CATEGORIES.map((cat) => {
+                const selected = selectedCategoryLabel === cat.label;
+                return (
+                  <button
+                    key={cat.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      setSelectedCategoryLabel(cat.label);
+                      setCategory(cat.value);
+                    }}
+                    className={[
+                      'min-h-[44px] px-4 rounded-er-control text-sm font-semibold border transition-colors',
+                      selected
+                        ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                        : 'border-er-border bg-er-surface text-er-text hover:bg-er-surface-hover',
+                    ].join(' ')}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <ErFormField id="errand-title" label="Title" required>
+            <ErInput
+              id="errand-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Jollof rice and chicken"
+              required
+            />
+          </ErFormField>
+
+          <ErFormField id="errand-description" label="Description">
+            <ErTextarea
+              id="errand-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What should your Runner know?"
+              rows={4}
+            />
+          </ErFormField>
+        </ErCard>
+      )}
+
+      {/* STEP 2: Pickup */}
+      {step === 2 && (
+        <ErCard padding="lg" className="space-y-5">
+          <ErFormField id="pickup-location" label="Pickup location" required>
+            <ErInput
+              id="pickup-location"
+              value={pickupLocation}
+              onChange={(e) => setPickupLocation(e.target.value)}
+              placeholder="Main Cafeteria"
+              required
+            />
+          </ErFormField>
+
+          <ErFormField id="nearby-landmark" label="Nearby landmark">
+            <ErInput
+              id="nearby-landmark"
+              value={nearbyLandmark}
+              onChange={(e) => setNearbyLandmark(e.target.value)}
+              placeholder="e.g. beside the main entrance"
+            />
+          </ErFormField>
+
+          <ErFormField id="pickup-instructions" label="Pickup instructions">
+            <ErTextarea
+              id="pickup-instructions"
+              value={pickupInstructions}
+              onChange={(e) => setPickupInstructions(e.target.value)}
+              placeholder="Counter, order name, anything to collect"
+              rows={3}
+            />
+          </ErFormField>
+
+          {/* Interactive Campus Map Pin Surface */}
+          <button
+            type="button"
+            onClick={() => setMapPickerOpen(true)}
+            aria-label="Pin pickup location on campus map"
+            className="w-full h-40 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex items-center justify-center hover:border-er-navy transition-colors"
+          >
+            <div className="absolute inset-y-0 left-1/3 w-2 bg-er-surface" aria-hidden="true" />
+            <div className="absolute inset-x-0 top-1/2 h-2 bg-er-surface" aria-hidden="true" />
+            <span className="relative z-10 w-4 h-4 rounded-full bg-er-green border-2 border-er-navy" />
+            <span className="sr-only">Open map picker</span>
+          </button>
+        </ErCard>
+      )}
+
+      {/* STEP 3: Dropoff */}
+      {step === 3 && (
+        <ErCard padding="lg" className="space-y-5">
+          <ErFormField id="dropoff-location" label="Dropoff location" required>
+            <ErInput
+              id="dropoff-location"
+              value={dropoffLocation}
+              onChange={(e) => setDropoffLocation(e.target.value)}
+              placeholder="Hostel B, Room 12"
+              required
+            />
+          </ErFormField>
+
+          <ErFormField id="recipient-name" label="Recipient name">
+            <ErInput
+              id="recipient-name"
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="Adeola Okon"
+            />
+          </ErFormField>
+
+          <ErFormField id="recipient-phone" label="Recipient phone number">
+            <ErInput
+              id="recipient-phone"
+              type="tel"
+              value={recipientPhone}
+              onChange={(e) => setRecipientPhone(e.target.value)}
+              placeholder="080 0000 0000"
+            />
+          </ErFormField>
+
+          <ErFormField id="delivery-instructions" label="Delivery instructions">
+            <ErTextarea
+              id="delivery-instructions"
+              value={deliveryInstructions}
+              onChange={(e) => setDeliveryInstructions(e.target.value)}
+              placeholder="e.g. call when you reach the gate"
+              rows={3}
+            />
+          </ErFormField>
+        </ErCard>
+      )}
+
+      {/* STEP 4: Preferences */}
+      {step === 4 && (
+        <ErCard padding="lg" className="space-y-5">
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-er-divider">
+            <div>
+              <p className="text-[15px] font-bold text-er-text">Express Delivery</p>
+              <p className="text-xs text-er-muted mt-0.5">Adds a ₦200 surge</p>
+            </div>
+            <ErButton
+              variant="toggle"
+              active={expressDelivery}
+              aria-pressed={expressDelivery}
+              onClick={() => setExpressDelivery((v) => !v)}
+            >
+              {expressDelivery ? 'On' : 'Off'}
+            </ErButton>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-er-divider">
+            <div>
+              <p className="text-[15px] font-bold text-er-text">Heavy / Bulky Item</p>
+              <p className="text-xs text-er-muted mt-0.5">May add a surcharge</p>
+            </div>
+            <ErButton
+              variant="toggle"
+              active={heavyBulky}
+              aria-pressed={heavyBulky}
+              onClick={() => setHeavyBulky((v) => !v)}
+            >
+              {heavyBulky ? 'On' : 'Off'}
+            </ErButton>
+          </div>
+
+          <ErFormField id="item-purchase-budget" label="Item Purchase Budget (₦)">
+            <ErInput
+              id="item-purchase-budget"
+              type="number"
+              min={0}
+              max={100000}
+              step={100}
+              mono
+              value={itemBudgetInput}
+              onChange={(e) => setItemBudgetInput(e.target.value)}
+              placeholder="3000"
+            />
+          </ErFormField>
+
+          <ErBanner variant="info">
+            Unspent item budget is refunded when your Runner logs the receipt.
+          </ErBanner>
+
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-[15px] font-bold text-er-text">Estimated escrow hold</span>
+            <span className="font-mono text-2xl font-bold text-er-text">
+              {formatCurrency(pricing.totalEscrow)}
+            </span>
+          </div>
+        </ErCard>
+      )}
+
+      {/* STEP 5: Review & Pay */}
+      {step === 5 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          {/* Left: Your errand */}
+          <ErCard padding="lg" className="space-y-4">
+            <h2 className="text-lg font-bold text-er-text">Your errand</h2>
+            <dl className="space-y-3.5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Category</dt>
+                <dd className="font-bold text-er-text text-right">{selectedCategoryLabel}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Title</dt>
+                <dd className="font-bold text-er-text text-right">{title}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Pickup</dt>
+                <dd className="font-bold text-er-text text-right">{pickupLocation}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Dropoff</dt>
+                <dd className="font-bold text-er-text text-right">{dropoffLocation}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Express Delivery</dt>
+                <dd className="font-bold text-er-text">{expressDelivery ? 'On' : 'Off'}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Heavy / Bulky Item</dt>
+                <dd className="font-bold text-er-text">{heavyBulky ? 'On' : 'Off'}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Item Purchase Budget</dt>
+                <dd className="font-mono font-bold text-er-text">{formatCurrency(itemBudget)}</dd>
+              </div>
+            </dl>
+          </ErCard>
+
+          {/* Right: Total Escrow Hold */}
+          <ErCard padding="lg" className="space-y-4">
+            <h2 className="text-lg font-bold text-er-text">Total Escrow Hold</h2>
+            <dl className="space-y-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Distance fare</dt>
+                <dd className="font-mono font-bold text-er-text">{formatCurrency(pricing.distanceFare)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Bulky surcharge</dt>
+                <dd className="font-mono font-bold text-er-text">{formatCurrency(pricing.bulkySurcharge)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Express surge</dt>
+                <dd className="font-mono font-bold text-er-text">{formatCurrency(pricing.expressSurge)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-er-muted">Item Purchase Budget</dt>
+                <dd className="font-mono font-bold text-er-text">{formatCurrency(itemBudget)}</dd>
+              </div>
+            </dl>
+
+            <ErBanner variant="info">
+              {hasCampusPass
+                ? 'CampusPass active. 0% surge and a 10% platform fee applied.'
+                : 'CampusPass inactive. Subscribe for 0% surge and a 10% fee.'}
+            </ErBanner>
+
+            <div className="pt-3 border-t border-er-divider space-y-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[15px] font-bold text-er-text">Total held in escrow</span>
+                <span className="font-mono text-2xl font-bold text-er-text">
+                  {formatCurrency(pricing.totalEscrow)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4 text-sm">
+                <span className="text-er-muted">Runner Delivery Payout (80%)</span>
+                <span className="font-mono font-bold text-er-text">
+                  {formatCurrency(pricing.runnerDeliveryPayout)}
+                </span>
+              </div>
+              <p className="text-xs text-er-muted pt-1">
+                Unspent item budget is refunded when your Runner logs the receipt.
+              </p>
+            </div>
+          </ErCard>
+        </div>
+      )}
+
+      {/* Footer Navigation Buttons */}
+      <div className="flex items-center justify-between gap-4 pt-2">
+        {step === 1 ? (
+          <ErButton variant="secondary" onClick={() => router.push('/dashboard/errands')}>
+            Cancel
+          </ErButton>
+        ) : (
+          <ErButton variant="secondary" onClick={() => setStep((s) => Math.max(1, s - 1))}>
+            Back
+          </ErButton>
+        )}
+
+        {step < 5 ? (
+          <ErButton variant="primary" onClick={handleContinue}>
+            Continue
+          </ErButton>
+        ) : (
+          <ErButton variant="primary" isLoading={submitting} onClick={handleSubmit}>
+            Confirm &amp; Request
+          </ErButton>
+        )}
+      </div>
+
+      {/* Map Picker Modal */}
+      {mapPickerOpen && (
         <MapPicker
-          title={`Pinpoint ${mapModalOpen === 'pickup' ? 'Pickup' : 'Delivery'}`}
-          initialLat={mapModalOpen === 'pickup' ? pickupLat : deliveryLat}
-          initialLng={mapModalOpen === 'pickup' ? pickupLng : deliveryLng}
-          onCancel={() => setMapModalOpen(null)}
-          onConfirm={(lat, lng, address) => {
-            if (mapModalOpen === 'pickup') {
-              setPickupLat(lat); setPickupLng(lng); setPickupLocation(address);
-            } else {
-              setDeliveryLat(lat); setDeliveryLng(lng); setDeliveryLocation(address);
-            }
-            setMapModalOpen(null);
-            toast.success('Location locked!');
+          title="Pin Pickup Location"
+          initialLat={pickupCoords?.lat ?? null}
+          initialLng={pickupCoords?.lng ?? null}
+          onCancel={() => setMapPickerOpen(false)}
+          onConfirm={(lat: number, lng: number, address: string) => {
+            setPickupCoords({ lat, lng });
+            if (address && !pickupLocation) setPickupLocation(address);
+            setMapPickerOpen(false);
           }}
         />
       )}
+
+      {/* Insufficient Balance Recovery Modal (Step 4 #1 state) */}
+      <ErModal
+        open={insufficientModal.open}
+        title="Insufficient wallet balance"
+        subtitle={insufficientModal.message}
+        onClose={() => setInsufficientModal({ open: false, message: '' })}
+      >
+        <div className="flex flex-col gap-3">
+          <ErButton variant="primary" fullWidth onClick={() => router.push('/dashboard/wallet')}>
+            Top up
+          </ErButton>
+          <ErButton variant="secondary" fullWidth onClick={() => setInsufficientModal({ open: false, message: '' })}>
+            Back to Review
+          </ErButton>
+        </div>
+      </ErModal>
     </div>
   );
 }
 
 export default function NewErrandPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-slate-400">Loading booking console...</div>}>
-      <ErrandBookingContent />
+    <Suspense fallback={<div className="py-12 text-center text-sm text-er-muted">Loading errand wizard...</div>}>
+      <NewErrandContent />
     </Suspense>
   );
 }

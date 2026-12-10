@@ -1,455 +1,470 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, Suspense } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
-import toast from 'react-hot-toast';
 import { formatCurrency } from '@/utils/pricing';
+import toast from 'react-hot-toast';
 import {
-  Wallet,
-  ArrowUpRight,
-  ArrowDownLeft,
-  PlusCircle,
-  Clock,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
-  Building2,
-  X,
-  CreditCard,
-  TrendingUp,
-  ArrowDown
-} from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+  ErBanner,
+  ErButton,
+  ErCard,
+  ErFormField,
+  ErInput,
+  ErModal,
+} from '@/components/er';
+
+interface FinancialOp {
+  id: string;
+  operation_type: string;
+  amount_kobo: number;
+  status: string;
+  errand_id?: string | null;
+  provider_reference?: string | null;
+  created_at: string;
+}
+
+interface ActivePass {
+  id: string;
+  plan_code: 'monthly' | 'semester';
+  expires_at: string;
+}
+
+function formatShortRef(op: FinancialOp): string {
+  if (op.operation_type === 'FUNDING') return 'Paystack';
+  if (op.errand_id) return `#ER-${op.errand_id.slice(0, 4).toUpperCase()}`;
+  return `#ER-${op.id.slice(0, 4).toUpperCase()}`;
+}
+
+function formatDay(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function getLedgerLabel(type: string): { title: string; positive: boolean } {
+  switch (type) {
+    case 'FUNDING':
+      return { title: 'Wallet top-up', positive: true };
+    case 'RESERVATION':
+      return { title: 'Errand funds reserved', positive: false };
+    case 'REFUND':
+      return { title: 'Change refunded', positive: true };
+    case 'SETTLEMENT':
+      return { title: 'Errand settled', positive: false };
+    case 'WITHDRAWAL':
+      return { title: 'Bank payout requested', positive: false };
+    default:
+      return { title: type, positive: false };
+  }
+}
 
 function WalletContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const paymentReference = searchParams.get('reference') || searchParams.get('payment_reference');
-
   const { user } = useAppStore();
-  const [wallet, setWallet] = useState<any>(null);
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
-  const [depositAmount, setDepositAmount] = useState('2000');
-  const [loading, setLoading] = useState(false);
+
+  const [balance, setBalance] = useState(0);
+  const [totalEarned, setTotalEarned] = useState(0);
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [operations, setOperations] = useState<FinancialOp[]>([]);
+  const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
 
-  // Withdraw state
+  // CampusPass state
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'semester'>('monthly');
+  const [activePass, setActivePass] = useState<ActivePass | null>(null);
+  const [subscribing, setSubscribing] = useState(false);
+
+  // Modals
+  const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
+  const [topUpAmount, setTopUpAmount] = useState('5000');
+  const [topUpLoading, setTopUpLoading] = useState(false);
+
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState<number>(0);
-  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawLoading, setWithdrawLoading] = useState(false);
 
-  const fetchWalletData = useCallback(async () => {
-    if (!user?.id) return;
-
+  const loadWallet = async () => {
+    setLoading(true);
     try {
-      const { data: walletData, error: walletError } = await supabase
-        .from('wallets')
-        .select('*')
-        .eq('user_id', user.id)
-        .single();
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
 
-      if (walletError && walletError.code !== 'PGRST116') throw walletError;
-
-      let walletId = walletData?.id;
-
-      if (!walletData) {
-        const { data: newWallet, error: createError } = await supabase
+      const [walletRes, opsRes, passRes] = await Promise.all([
+        supabase
           .from('wallets')
-          .insert([{ user_id: user.id, balance: 0, total_earned: 0, total_spent: 0 }])
-          .select()
-          .single();
+          .select('balance, total_earned, total_spent')
+          .eq('user_id', authUser.id)
+          .maybeSingle(),
+        supabase
+          .from('financial_operations')
+          .select('id, operation_type, amount_kobo, status, errand_id, provider_reference, created_at')
+          .eq('user_id', authUser.id)
+          .order('created_at', { ascending: false })
+          .limit(20),
+        authFetch('/api/subscriptions/campus-pass').then((r) => r.json()).catch(() => null),
+      ]);
 
-        if (createError) throw createError;
-        setWallet(newWallet);
-        walletId = newWallet?.id;
-      } else {
-        setWallet(walletData);
+      if (walletRes.data) {
+        setBalance(Number(walletRes.data.balance || 0));
+        setTotalEarned(Number(walletRes.data.total_earned || 0));
+        setTotalSpent(Number(walletRes.data.total_spent || 0));
       }
-
-      const { data: txData, error: txError } = await supabase
-        .from('financial_operations')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(25);
-
-      if (txError) throw txError;
-      setTransactions(txData || []);
-    } catch (error: any) {
-      console.warn('Wallet fetch warning:', error?.message || JSON.stringify(error) || error);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    fetchWalletData();
-  }, [fetchWalletData]);
-
-  // Paystack verification callback
-  useEffect(() => {
-    if (!paymentReference) return;
-
-    const verifyDeposit = async () => {
-      setVerifying(true);
-      try {
-        const response = await authFetch(`/api/payments?reference=${encodeURIComponent(paymentReference)}`);
-        const result = await response.json();
-        if (result?.success) {
-          toast.success('Deposit confirmed! Funds credited to your wallet.');
-          await fetchWalletData();
-          router.replace('/dashboard/wallet');
-        } else {
-          toast.error(result?.error || 'Payment verification was not successful.');
-        }
-      } catch (error) {
-        console.warn('Deposit verification failed', error);
-        toast.error('Payment verification failed. Please contact support.');
-      } finally {
-        setVerifying(false);
+      if (opsRes.data) setOperations(opsRes.data);
+      if (passRes?.success && passRes.activePass) {
+        setActivePass(passRes.activePass);
       }
-    };
-
-    verifyDeposit();
-  }, [paymentReference, fetchWalletData, router]);
-
-  const handleDeposit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const amount = Number(depositAmount);
-
-    if (!amount || amount < 100) {
-      toast.error('Please enter a valid amount (minimum ₦100)');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const response = await authFetch('/api/payments', {
-        method: 'POST',
-        body: JSON.stringify({
-          amount,
-          email: user?.email,
-          errandId: null,
-        }),
-      });
-
-      const result = await response.json();
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Failed to initialize payment');
-      }
-
-      window.location.href = result.data.authorization_url;
-    } catch (error: any) {
-      console.warn('Deposit error:', error);
-      toast.error(error.message || 'Unable to process deposit. Please try again.');
+    } catch (err) {
+      console.warn('Wallet load warning:', err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleWithdraw = async (e: React.FormEvent) => {
+  useEffect(() => {
+    loadWallet();
+  }, []);
+
+  // Verify Paystack return reference
+  useEffect(() => {
+    const ref = searchParams.get('reference') || searchParams.get('trxref');
+    if (!ref) return;
+    setVerifying(true);
+    authFetch(`/api/payments?reference=${encodeURIComponent(ref)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success) {
+          toast.success('Wallet funded successfully');
+          loadWallet();
+        }
+      })
+      .catch(() => {})
+      .finally(() => setVerifying(false));
+  }, [searchParams]);
+
+  const handleTopUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (withdrawAmount < 2000) return toast.error('Minimum payout is ₦2,000');
-    if (withdrawAmount > (wallet?.balance || 0)) return toast.error('Insufficient wallet balance');
-
-    setWithdrawing(true);
+    const numeric = Number(topUpAmount);
+    if (!numeric || numeric < 100) {
+      toast.error('Minimum top-up is ₦100');
+      return;
+    }
+    setTopUpLoading(true);
     try {
-      const res = await authFetch('/api/wallet/withdraw', {
+      const res = await authFetch('/api/payments', {
         method: 'POST',
-        body: JSON.stringify({ amount: withdrawAmount }),
+        body: JSON.stringify({ amount: numeric }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Withdrawal failed');
-
-      toast.success('Payout request submitted for bank transfer!');
-      setIsWithdrawOpen(false);
-      await fetchWalletData();
+      const result = await res.json();
+      if (!res.ok || !result?.data?.authorization_url) {
+        throw new Error(result?.error || 'Could not start Paystack payment');
+      }
+      window.location.href = result.data.authorization_url;
     } catch (err: any) {
-      toast.error(err.message || 'Failed to submit withdrawal');
-    } finally {
-      setWithdrawing(false);
+      toast.error(err?.message || 'Payment initialization failed');
+      setTopUpLoading(false);
     }
   };
 
-  return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-8 animate-fadeIn">
+  const handleWithdraw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number(withdrawAmount);
+    if (!numeric || numeric < 2000) {
+      toast.error('Minimum payout is ₦2,000');
+      return;
+    }
+    if (numeric > balance) {
+      toast.error('Amount exceeds your available balance');
+      return;
+    }
+    setWithdrawLoading(true);
+    try {
+      const res = await authFetch('/api/wallet/withdraw', {
+        method: 'POST',
+        body: JSON.stringify({ amount: numeric }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result?.error || 'Withdrawal request failed');
+      }
+      toast.success('Payout request submitted');
+      setIsWithdrawOpen(false);
+      setWithdrawAmount('');
+      loadWallet();
+    } catch (err: any) {
+      toast.error(err?.message || 'Withdrawal failed');
+    } finally {
+      setWithdrawLoading(false);
+    }
+  };
 
-      {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-            Escrow & Treasury
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+  const handleSubscribePass = async () => {
+    setSubscribing(true);
+    try {
+      const res = await authFetch('/api/subscriptions/campus-pass', {
+        method: 'POST',
+        body: JSON.stringify({ planCode: selectedPlan }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result?.error || 'Subscription failed');
+      }
+      toast.success('CampusPass activated');
+      loadWallet();
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not activate CampusPass');
+    } finally {
+      setSubscribing(false);
+    }
+  };
+
+  const canWithdraw = user?.role === 'runner' || user?.role === 'admin';
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-er-muted">
+            ESCROW &amp; TREASURY
+          </p>
+          <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
             Campus Money Hub
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Transparent money movement for your campus task requests and runner earnings.
-          </p>
         </div>
-
-        <div className="flex items-center gap-2">
-          {user?.role === 'runner' || user?.role === 'admin' ? (
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => setIsWithdrawOpen(true)}
-              className="text-xs font-bold"
-            >
-              <Building2 className="w-4 h-4 mr-1.5 text-runner-dark dark:text-runner-celadon" />
-              Request Payout
-            </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => setIsAddFundsOpen(true)}
-            className="text-xs font-bold shadow-sm"
+        <div className="flex flex-wrap items-center gap-3">
+          <ErButton
+            variant="secondary"
+            onClick={() => setIsWithdrawOpen(true)}
+            disabled={!canWithdraw}
+            title={!canWithdraw ? 'Available for verified Runners' : undefined}
           >
-            <PlusCircle className="w-4 h-4 mr-1.5" />
+            Request Payout
+          </ErButton>
+          <ErButton variant="primary" onClick={() => setIsAddFundsOpen(true)}>
             Top Up Balance
-          </Button>
+          </ErButton>
         </div>
       </div>
 
       {verifying && (
-        <div className="p-4 rounded-2xl bg-student-icy/20 border border-student-icy/40 text-student-charcoal dark:text-student-icy text-xs font-semibold flex items-center gap-2.5 animate-pulse">
-          <Clock className="w-4 h-4 text-student-charcoal dark:text-student-icy animate-spin" />
-          <span>Verifying your Paystack transaction with campus treasury…</span>
-        </div>
+        <ErBanner variant="info">
+          Verifying your Paystack transaction with campus treasury...
+        </ErBanner>
       )}
 
-      {/* ── FINANCIAL TELEMETRY SURFACE ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {/* Available Balance */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-2 relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-              Available Balance
-            </span>
-            <span className="w-2 h-2 rounded-full bg-runner-celadon"></span>
-          </div>
-          <p className="text-3xl sm:text-4xl font-black text-runner-dark dark:text-runner-celadon font-mono tracking-tight">
-            ₦{wallet?.balance?.toLocaleString('en-NG') || '0.00'}
+      {/* 3-Column KPI Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <ErCard variant="navy" padding="lg">
+          <p className="text-xs font-medium text-er-navy-muted">Available Balance</p>
+          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-inverse mt-2">
+            {formatCurrency(balance)}
           </p>
-          <span className="text-[11px] text-slate-400 block pt-1">
-            Secured for errands or ready for runner withdrawal
-          </span>
-        </div>
+        </ErCard>
 
-        {/* Total Earned */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Total Career Earnings
-          </span>
-          <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
-            ₦{wallet?.total_earned?.toLocaleString('en-NG') || '0'}
+        <ErCard padding="lg">
+          <p className="text-xs font-medium text-er-muted">Total Career Earnings</p>
+          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text mt-2">
+            {formatCurrency(totalEarned)}
           </p>
-          <span className="text-[11px] text-runner-dark dark:text-runner-celadon font-semibold block pt-1">
-            Earned from completed errands
-          </span>
-        </div>
+        </ErCard>
 
-        {/* Total Spent */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-2">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Total Dispatched / Spent
-          </span>
-          <p className="text-2xl sm:text-3xl font-black text-slate-700 dark:text-slate-300 font-mono tracking-tight">
-            ₦{wallet?.total_spent?.toLocaleString('en-NG') || '0'}
+        <ErCard padding="lg">
+          <p className="text-xs font-medium text-er-muted">Total Dispatched / Spent</p>
+          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text mt-2">
+            {formatCurrency(totalSpent)}
           </p>
-          <span className="text-[11px] text-slate-400 block pt-1">
-            Settled via protected escrow
-          </span>
-        </div>
+        </ErCard>
       </div>
 
-      {/* ── TRANSACTION LEDGER ── */}
-      <section className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/90 dark:border-slate-800 shadow-sm space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Transaction History</h2>
-            <p className="text-xs text-slate-400">All credits, deposits, refunds, and errand payments.</p>
-          </div>
-          <span className="text-xs font-mono font-bold text-slate-400">
-            {transactions.length} Records
-          </span>
-        </div>
+      {/* Bottom 2-Column Layout: Ledger + CampusPass */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Ledger */}
+        <ErCard className="lg:col-span-7 space-y-4">
+          <h2 className="text-lg font-bold text-er-text">Ledger</h2>
 
-        {transactions.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400">
-            No transactions recorded on your campus ledger yet.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {transactions.map((tx) => {
-              const isCredit = tx.operation_type === 'FUNDING' || tx.operation_type === 'SETTLEMENT';
-              return (
-                <div
-                  key={tx.id}
-                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:bg-slate-50/50 rounded-xl px-2 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                        isCredit
-                          ? 'bg-runner-celadon/20 text-runner-dark dark:text-runner-celadon border border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
-                      }`}
-                    >
-                      {isCredit ? (
-                        <ArrowDownLeft className="w-4 h-4" />
-                      ) : (
-                        <ArrowUpRight className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-bold text-slate-900 text-sm">
-                        {tx.operation_type || (isCredit ? 'Wallet Top-Up' : 'Errand Payment')}
-                      </p>
-                      <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                        {new Date(tx.created_at).toLocaleDateString()} at{' '}
-                        {new Date(tx.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {loading ? (
+            <p className="text-sm text-er-muted py-6">Loading ledger...</p>
+          ) : operations.length === 0 ? (
+            <p className="text-sm text-er-muted py-6">No transactions recorded on your campus ledger yet.</p>
+          ) : (
+            <div>
+              {operations.map((op) => {
+                const meta = getLedgerLabel(op.operation_type);
+                const amount = formatCurrency(Number(op.amount_kobo || 0) / 100);
+                return (
+                  <div
+                    key={op.id}
+                    className="flex items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-bold text-er-text">{meta.title}</p>
+                      <p className="text-xs text-er-muted mt-0.5">
+                        {formatShortRef(op)} · {formatDay(op.created_at)}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="text-left sm:text-right flex sm:flex-col items-center sm:items-end justify-between">
                     <span
-                      className={`font-mono font-black text-base ${
-                        isCredit ? 'text-runner-dark dark:text-runner-celadon' : 'text-slate-900'
+                      className={`font-mono font-bold text-[15px] shrink-0 ${
+                        meta.positive ? 'text-er-green-text' : 'text-er-text'
                       }`}
                     >
-                      {isCredit ? '+' : '-'}₦{Math.abs(tx.amount_kobo / 100).toLocaleString('en-NG')}
+                      {meta.positive ? `+${amount}` : `-${amount}`}
                     </span>
-                    <Badge
-                      variant={
-                        tx.status === 'COMPLETED' ? 'success' :
-                        tx.status === 'PROCESSING' ? 'warning' : 'danger'
-                      }
-                      className="text-[9px] uppercase font-bold"
-                    >
-                      {tx.status || 'COMPLETED'}
-                    </Badge>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* ── TOP UP MODAL ── */}
-      {isAddFundsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-scaleIn">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-student-charcoal dark:text-student-icy" />
-                <h3 className="font-bold text-base text-slate-900">Fund Campus Wallet</h3>
-              </div>
-              <button onClick={() => setIsAddFundsOpen(false)} className="text-slate-400 font-bold">✕</button>
+                );
+              })}
             </div>
+          )}
+        </ErCard>
 
-            <p className="text-xs text-slate-500">
-              Instant card or bank transfer deposit processed securely via Paystack escrow.
+        {/* CampusPass Card */}
+        <ErCard className="lg:col-span-5 space-y-5">
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">
+              CAMPUSPASS
             </p>
+            <h2 className="text-2xl font-bold text-er-text leading-snug">
+              0% surge. 10% platform fee.
+            </h2>
+            <p className="text-sm text-er-muted">
+              Waives weather and rush-hour surge on every errand.
+            </p>
+          </div>
 
-            {/* Quick Presets */}
-            <div className="grid grid-cols-4 gap-2">
-              {['1000', '2000', '5000', '10000'].map((amt) => (
+          {activePass ? (
+            <ErBanner variant="info">
+              CampusPass ({activePass.plan_code}) is active until{' '}
+              {new Date(activePass.expires_at).toLocaleDateString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
+              .
+            </ErBanner>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="CampusPass plan">
                 <button
-                  key={amt}
                   type="button"
-                  onClick={() => setDepositAmount(amt)}
-                  className={`py-2 rounded-xl text-xs font-mono font-bold border transition-all ${
-                    depositAmount === amt
-                      ? 'bg-student-charcoal text-white border-student-charcoal'
-                      : 'bg-slate-50 text-slate-700 border-slate-200'
-                  }`}
+                  role="radio"
+                  aria-checked={selectedPlan === 'monthly'}
+                  onClick={() => setSelectedPlan('monthly')}
+                  className={[
+                    'min-h-[48px] px-4 rounded-er-control text-left font-bold text-[15px] border transition-colors',
+                    selectedPlan === 'monthly'
+                      ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                      : 'border-er-border-input bg-er-surface text-er-text hover:bg-er-surface-hover',
+                  ].join(' ')}
                 >
-                  ₦{Number(amt).toLocaleString()}
+                  Monthly
                 </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleDeposit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Amount (₦)</label>
-                <input
-                  type="number"
-                  min="100"
-                  step="100"
-                  value={depositAmount}
-                  onChange={(e) => setDepositAmount(e.target.value)}
-                  className="w-full h-11 px-4 rounded-xl border border-slate-300 font-mono text-base font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedPlan === 'semester'}
+                  onClick={() => setSelectedPlan('semester')}
+                  className={[
+                    'min-h-[48px] px-4 rounded-er-control text-left font-bold text-[15px] border transition-colors',
+                    selectedPlan === 'semester'
+                      ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                      : 'border-er-border-input bg-er-surface text-er-text hover:bg-er-surface-hover',
+                  ].join(' ')}
+                >
+                  Semester
+                </button>
               </div>
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                isLoading={loading}
-                className="w-full font-bold shadow-md"
-              >
-                Proceed to Paystack (₦{Number(depositAmount || 0).toLocaleString()})
-              </Button>
-            </form>
-          </div>
-        </div>
-      )}
+              <ErButton variant="primary" fullWidth isLoading={subscribing} onClick={handleSubscribePass}>
+                Subscribe
+              </ErButton>
 
-      {/* ── WITHDRAW MODAL ── */}
-      {isWithdrawOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4 animate-scaleIn">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">Request Runner Payout</h3>
-              <button onClick={() => setIsWithdrawOpen(false)} className="text-slate-400 font-bold">✕</button>
-            </div>
-            <p className="text-xs text-slate-500">
-              Available Balance: <strong className="text-runner-dark dark:text-runner-celadon">₦{wallet?.balance?.toLocaleString() || 0}</strong>. Minimum payout is <strong>₦2,000</strong>.
-            </p>
-            <form onSubmit={handleWithdraw} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Amount (₦)</label>
-                <input
-                  type="number"
-                  min="2000"
-                  step="500"
-                  value={withdrawAmount || ''}
-                  onChange={(e) => setWithdrawAmount(Number(e.target.value))}
-                  placeholder="Min ₦2,000"
-                  className="w-full h-11 px-4 rounded-xl border border-slate-300 font-mono text-base font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  required
-                />
-              </div>
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                isLoading={withdrawing}
-                className="w-full font-bold bg-runner-dark hover:bg-runner-dark/90"
-              >
-                Confirm Bank Payout
-              </Button>
-            </form>
-          </div>
-        </div>
-      )}
+              <p className="text-xs text-er-muted">
+                Prices are set by the backend; none shown here.
+              </p>
+            </>
+          )}
+        </ErCard>
+      </div>
 
+      {/* Top Up Modal */}
+      <ErModal
+        open={isAddFundsOpen}
+        title="Top Up Balance"
+        subtitle="Fund your wallet securely via Paystack."
+        onClose={() => setIsAddFundsOpen(false)}
+      >
+        <form onSubmit={handleTopUp} className="space-y-4">
+          <div className="grid grid-cols-4 gap-2">
+            {[1000, 2000, 5000, 10000].map((amt) => (
+              <ErButton
+                key={amt}
+                variant={Number(topUpAmount) === amt ? 'dark' : 'secondary'}
+                size="sm"
+                onClick={() => setTopUpAmount(String(amt))}
+                className="font-mono text-xs px-2"
+              >
+                {formatCurrency(amt)}
+              </ErButton>
+            ))}
+          </div>
+          <ErFormField id="wallet-topup-amount" label="Amount (₦)" required>
+            <ErInput
+              id="wallet-topup-amount"
+              type="number"
+              min={100}
+              step={100}
+              mono
+              value={topUpAmount}
+              onChange={(e) => setTopUpAmount(e.target.value)}
+              required
+            />
+          </ErFormField>
+          <ErButton type="submit" variant="primary" fullWidth isLoading={topUpLoading}>
+            Proceed to Paystack ({formatCurrency(Number(topUpAmount || 0))})
+          </ErButton>
+        </form>
+      </ErModal>
+
+      {/* Withdraw Modal */}
+      <ErModal
+        open={isWithdrawOpen}
+        title="Request Payout"
+        subtitle={`Available balance: ${formatCurrency(balance)}`}
+        onClose={() => setIsWithdrawOpen(false)}
+      >
+        <form onSubmit={handleWithdraw} className="space-y-4">
+          <ErFormField id="wallet-withdraw-amount" label="Amount (₦)" hint="Minimum payout is ₦2,000." required>
+            <ErInput
+              id="wallet-withdraw-amount"
+              type="number"
+              min={2000}
+              max={balance}
+              step={500}
+              mono
+              placeholder="2000"
+              value={withdrawAmount}
+              onChange={(e) => setWithdrawAmount(e.target.value)}
+              required
+            />
+          </ErFormField>
+          <ErButton type="submit" variant="primary" fullWidth isLoading={withdrawLoading}>
+            Confirm Bank Payout
+          </ErButton>
+        </form>
+      </ErModal>
     </div>
   );
 }
 
 export default function WalletPage() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-xs text-slate-400">Loading Money Hub…</div>}>
+    <Suspense fallback={<div className="py-12 text-center text-sm text-er-muted">Loading Campus Money Hub...</div>}>
       <WalletContent />
     </Suspense>
   );

@@ -1,244 +1,176 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
-import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
 import {
-  Search,
-  Plus,
-  MapPin,
-  Clock,
-  ArrowRight,
-  Package,
-  ChevronRight
-} from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+  ErButton,
+  ErCard,
+  ErFilterTabs,
+  ErInput,
+  ErListRow,
+  mapErrandStatusToBadge,
+} from '@/components/er';
 
-interface ErrandSummary {
+type ActivityFilter = 'all' | 'active' | 'completed' | 'cancelled';
+
+interface ErrandRow {
   id: string;
   title: string;
-  status: string;
-  category: string;
   pickup_location: string;
   delivery_location: string;
+  status: string;
   total_fee: number;
-  priority: string;
-  delivery_pin?: string;
+  item_budget?: number;
   created_at: string;
+}
+
+const FILTER_OPTIONS: { value: ActivityFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+function formatErrandCode(id: string): string {
+  return `#ER-${id.slice(0, 4).toUpperCase()}`;
+}
+
+function formatActivityDate(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return `Today ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 export default function ErrandsActivityPage() {
   const router = useRouter();
-  const { user } = useAppStore();
-  const [errands, setErrands] = useState<ErrandSummary[]>([]);
+  const [errands, setErrands] = useState<ErrandRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed' | 'issues'>('all');
+  const [filter, setFilter] = useState<ActivityFilter>('all');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const fetchErrands = async () => {
-      if (!user?.id) {
+      setLoading(true);
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data, error } = await supabase
+          .from('errands')
+          .select('id, title, pickup_location, delivery_location, status, total_fee, item_budget, created_at')
+          .eq('requester_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (!error && data) {
+          setErrands(data);
+        }
+      } catch (err) {
+        console.warn('Activity load warning:', err);
+      } finally {
         setLoading(false);
-        return;
       }
-
-      const { data, error } = await supabase
-        .from('errands')
-        .select('*')
-        .eq('requester_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('Failed to fetch errands:', error);
-      } else {
-        setErrands(data || []);
-      }
-
-      setLoading(false);
     };
 
     fetchErrands();
-  }, [user]);
+  }, []);
 
-  const filteredErrands = errands.filter((errand) => {
-    const matchesSearch =
-      errand.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      errand.pickup_location?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      errand.delivery_location?.toLowerCase().includes(searchQuery.toLowerCase());
+  const filteredErrands = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return errands.filter((item) => {
+      if (filter === 'active' && !['payment_pending', 'unassigned', 'assigned', 'in_progress'].includes(item.status)) {
+        return false;
+      }
+      if (filter === 'completed' && item.status !== 'completed') return false;
+      if (filter === 'cancelled' && !['cancelled', 'disputed'].includes(item.status)) return false;
 
-    if (!matchesSearch) return false;
-
-    if (statusFilter === 'active') {
-      return ['unassigned', 'assigned', 'in_progress'].includes(errand.status);
-    }
-    if (statusFilter === 'completed') {
-      return errand.status === 'completed';
-    }
-    if (statusFilter === 'issues') {
-      return ['disputed', 'cancelled'].includes(errand.status);
-    }
-    return true;
-  });
+      if (!q) return true;
+      const code = formatErrandCode(item.id).toLowerCase();
+      return (
+        item.title.toLowerCase().includes(q) ||
+        code.includes(q) ||
+        item.pickup_location.toLowerCase().includes(q) ||
+        item.delivery_location.toLowerCase().includes(q)
+      );
+    });
+  }, [errands, filter, search]);
 
   return (
-    <div className="py-6 sm:py-8 space-y-6 animate-fadeIn">
-
-      {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            Activity & Past Errands
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Track active deliveries and review your completed campus orders.
-          </p>
-        </div>
-
-        <Button
-          size="lg"
-          onClick={() => router.push('/dashboard/errands/new')}
-          className="font-bold text-xs sm:text-sm shadow-md shrink-0 h-12"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          Request New Errand
-        </Button>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+          Activity
+        </h1>
+        <ErButton variant="primary" onClick={() => router.push('/dashboard/errands/new')}>
+          New errand
+        </ErButton>
       </div>
 
-      {/* ── SEARCH & FILTER CONTROLS ── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm w-full sm:w-auto overflow-x-auto">
-          {[
-            { id: 'all', label: 'All', count: errands.length },
-            { id: 'active', label: 'In-Flight', count: errands.filter(e => ['unassigned', 'assigned', 'in_progress'].includes(e.status)).length },
-            { id: 'completed', label: 'Delivered', count: errands.filter(e => e.status === 'completed').length },
-            { id: 'issues', label: 'Cancelled', count: errands.filter(e => ['disputed', 'cancelled'].includes(e.status)).length },
-          ].map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                  isActive ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                }`}>
-                  {tab.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search Field */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
+      {/* Filter Pills + Search */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <ErFilterTabs
+          options={FILTER_OPTIONS}
+          value={filter}
+          onChange={setFilter}
+          ariaLabel="Filter errands by status"
+        />
+        <div className="flex-1">
+          <label htmlFor="activity-search" className="sr-only">
+            Search title or errand number
+          </label>
+          <ErInput
+            id="activity-search"
             type="text"
-            placeholder="Search tasks, locations..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search title or errand number"
           />
         </div>
       </div>
 
-      {/* ── ACTIVITY STREAM LIST ── */}
-      {loading ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center text-xs text-slate-400 animate-pulse">
-          Loading activity ledger…
-        </div>
-      ) : filteredErrands.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800 p-12 text-center space-y-3">
-          <Package className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No errands found</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            {searchQuery ? 'Try adjusting your search criteria.' : "You haven't requested any campus runs yet. Need something done?"}
-          </p>
-          {!searchQuery && (
-            <div className="pt-4">
-              <Button onClick={() => router.push('/dashboard/errands/new')} variant="primary" className="font-bold shadow-md">
-                <Plus className="w-4 h-4 mr-1.5" />
-                Dispatch a Runner
-              </Button>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredErrands.map((errand) => {
-            const isDelivered = errand.status === 'completed';
-            const isInFlight = ['unassigned', 'assigned', 'in_progress'].includes(errand.status);
-            return (
-              <div
-                key={errand.id}
-                onClick={() => router.push(`/dashboard/user/errand/${errand.id}`)}
-                className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 cursor-pointer transition-all hover:border-blue-300 dark:hover:border-blue-700 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                      {errand.category.replace('_', ' ')}
-                    </span>
-                    <Badge
-                      variant={isDelivered ? 'success' : isInFlight ? 'info' : 'danger'}
-                      className="text-[10px] uppercase font-bold"
-                    >
-                      {errand.status.replace('_', ' ')}
-                    </Badge>
-                    {errand.priority === 'urgent' && (
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">
-                        Express
-                      </span>
-                    )}
-                    {(errand as any).is_bulky && (
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400">
-                        Heavy
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">
-                    {errand.title}
-                  </h3>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="truncate">📍 From: {errand.pickup_location}</span>
-                    <span className="hidden sm:inline">•</span>
-                    <span className="truncate">📦 To: {errand.delivery_location}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
-                  <div className="text-left md:text-right">
-                    <span className="font-mono font-black text-base text-slate-900 dark:text-white block">
-                      {formatCurrency(errand.total_fee)}
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(errand.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400 font-bold text-xs">
-                    <span>Details</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
+      {/* Errands List Container */}
+      <ErCard padding="md">
+        {loading ? (
+          <div className="py-12 text-center text-sm text-er-muted">Loading activity...</div>
+        ) : filteredErrands.length === 0 ? (
+          <div className="py-12 text-center space-y-4">
+            <p className="text-base font-bold text-er-text">No errands found</p>
+            <p className="text-sm text-er-muted">
+              {search ? 'Try searching with a different title or errand number.' : 'You have not posted any errands in this view yet.'}
+            </p>
+            {!search && (
+              <ErButton variant="primary" onClick={() => router.push('/dashboard/errands/new')}>
+                New errand
+              </ErButton>
+            )}
+          </div>
+        ) : (
+          <div>
+            {filteredErrands.map((errand) => {
+              const totalHeld = Number(errand.total_fee || 0) + Number(errand.item_budget || 0);
+              return (
+                <ErListRow
+                  key={errand.id}
+                  title={errand.title}
+                  subtitle={`${formatErrandCode(errand.id)} · ${errand.pickup_location} to ${errand.delivery_location} · ${formatActivityDate(errand.created_at)}`}
+                  badgeStatus={mapErrandStatusToBadge(errand.status)}
+                  amount={formatCurrency(totalHeld)}
+                  actionLabel="View details"
+                  onAction={() => router.push(`/dashboard/user/errand/${errand.id}`)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </ErCard>
     </div>
   );
 }

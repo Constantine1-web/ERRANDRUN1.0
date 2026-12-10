@@ -1,0 +1,59 @@
+/* =====================================================================
+ * ERRANDRUN 1.0 — Extracted Design System Tokens (Single Source of Truth)
+ * Derived directly from the Errand Run UI PDF specifications.
+ * All UI screens and shared components MUST reference these tokens
+ * (via Tailwind `er-*` utilities or `var(--er-*)`) — no hard-coded hex.
+ * ===================================================================== */
+
+:root {
+  /* Brand & Surfaces */
+  --er-navy: #0B1826;
+  --er-navy-elevated: #142638;
+  --er-navy-card: #172B40;
+  --er-navy-muted: #9BB0C4;
+  --er-navy-subtle: #647A8F;
+
+  /* Primary Accent Green */
+  --er-green: #2BD577;
+  --er-green-hover: #22C168;
+  --er-green-text: #118A4B;
+  --er-green-soft: #E7F9EF;
+  --er-green-banner-text: #116A3B;
+
+  /* Canvas & Cards */
+  --er-bg: #F3F5F4;
+  --er-surface: #FFFFFF;
+  --er-surface-hover: #F8FAFA;
+  --er-border: #E3E8E6;
+  --er-border-input: #D4DCDA;
+  --er-divider: #EEF1F0;
+  --er-map-bg: #E3ECE6;
+
+  /* Typography Ink */
+  --er-text: #0B1826;
+  --er-text-muted: #566676;
+  --er-text-subtle: #7B8A97;
+  --er-text-inverse: #FFFFFF;
+
+  /* Semantic Statuses */
+  --er-done-bg: #EEF1F3;
+  --er-done-text: #4A5B6B;
+  --er-danger: #DC2626;
+  --er-danger-hover: #B91C1C;
+  --er-danger-soft: #FDECEC;
+  --er-danger-text: #C83232;
+  --er-warn-border: #D99B38;
+  --er-warn-text: #B4690E;
+  --er-gold-soft: #FEF3D6;
+  --er-gold-text: #7C5208;
+
+  /* Layout & Radii */
+  --er-sidebar-width: 248px;
+  --er-radius-card: 14px;
+  --er-radius-control: 10px;
+  --er-radius-badge: 8px;
+
+  /* Elevation */
+  --er-shadow-modal: 0 20px 50px rgba(11, 24, 38, 0.18);
+  --er-backdrop: rgba(11, 24, 38, 0.55);
+}

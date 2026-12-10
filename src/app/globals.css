@@ -1,3 +1,4 @@
+@import '../styles/tokens.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,12 +7,12 @@
   :root {
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
-    --canvas: #F8FAFC;
-    --canvas-subtle: #F1F5F9;
-    --surface-card: #FFFFFF;
-    --border-subtle: #E2E8F0;
-    --text-primary: #0F172A;
-    --text-secondary: #64748B;
+    --canvas: var(--er-bg);
+    --canvas-subtle: var(--er-done-bg);
+    --surface-card: var(--er-surface);
+    --border-subtle: var(--er-border);
+    --text-primary: var(--er-text);
+    --text-secondary: var(--er-text-muted);
   }
 
   .dark {
@@ -44,9 +45,18 @@
     box-sizing: border-box;
   }
 
+  :focus-visible {
+    outline: 2px solid var(--er-navy);
+    outline-offset: 2px;
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
-    background-color: #DBEAFE;
-    color: #1E40AF;
+    background-color: var(--er-green-soft);
+    color: var(--er-navy);
   }
 
   .dark ::selection {
