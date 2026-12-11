@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [magicLinkSent, setMagicLinkSent] = useState(false);
 
   // Forgot password modal
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -61,27 +60,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleMagicLink = async () => {
-    if (!email.trim()) {
-      toast.error('Enter your email address first.');
-      return;
-    }
-    setLoading(true);
-    try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (error) throw error;
-      setMagicLinkSent(true);
-      toast.success('Magic link sent to your email');
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not send magic link');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotEmail.trim()) {
@@ -109,18 +87,7 @@ export default function LoginPage() {
       headlineAccent="Already handled."
       description="Verified student Runners. Escrow-protected payments. Delivery confirmed with a 4-digit PIN."
     >
-      {magicLinkSent ? (
-        <div className="space-y-5">
-          <h2 className="text-3xl font-bold text-er-text">Check your email</h2>
-          <ErBanner variant="info">
-            We sent a sign-in magic link to <strong>{email}</strong>. Open it to continue.
-          </ErBanner>
-          <ErButton variant="secondary" fullWidth onClick={() => setMagicLinkSent(false)}>
-            Back to Sign In
-          </ErButton>
-        </div>
-      ) : (
-        <div className="space-y-6">
+      <div className="space-y-6">
           <div className="space-y-1.5">
             <h2 className="text-3xl font-bold text-er-text tracking-tight">Sign in</h2>
             <p className="text-sm text-er-muted">Use your student account to continue.</p>
@@ -187,14 +154,9 @@ export default function LoginPage() {
             <span className="h-px flex-1 bg-er-border" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <ErButton variant="secondary" disabled={loading} onClick={handleGoogleLogin}>
-              Google
-            </ErButton>
-            <ErButton variant="secondary" disabled={loading} onClick={handleMagicLink}>
-              Magic Link
-            </ErButton>
-          </div>
+          <ErButton variant="secondary" fullWidth disabled={loading} onClick={handleGoogleLogin}>
+            Google
+          </ErButton>
 
           <p className="text-center text-sm text-er-muted">
             New here?{' '}
@@ -203,7 +165,6 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
-      )}
 
       {/* Reset Password Modal (PDF 2 Page 4) */}
       <ErModal
