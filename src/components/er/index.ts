@@ -10,6 +10,7 @@ export { ErFormField, ErInput, ErTextarea, ErSelect, ErFileInput } from './ErFor
 export { ErModal } from './ErModal';
 export { ErAuthSplit } from './ErAuthSplit';
 export { ErShell, type ShellMode, type ErShellProps } from './ErShell';
+export { ErBankAccountCard, type LinkedBankAccount } from './ErBankAccountCard';
 export {
   ErSkeleton,
   ErSkeletonListRows,

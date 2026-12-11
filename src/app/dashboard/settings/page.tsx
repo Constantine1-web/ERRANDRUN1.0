@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { useAppStore } from '@/lib/store';
 import toast from 'react-hot-toast';
-import { ErButton, ErCard, ErFormField, ErInput } from '@/components/er';
+import { ErBankAccountCard, ErButton, ErCard, ErFormField, ErInput } from '@/components/er';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function SettingsPage() {
@@ -79,6 +79,9 @@ export default function SettingsPage() {
           </div>
         </form>
       </ErCard>
+
+      {/* Payout Bank Account */}
+      <ErBankAccountCard />
 
       {/* Appearance */}
       <ErCard padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

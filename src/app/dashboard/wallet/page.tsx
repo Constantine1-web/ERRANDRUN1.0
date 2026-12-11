@@ -8,6 +8,7 @@ import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
 import toast from 'react-hot-toast';
 import {
+  ErBankAccountCard,
   ErBanner,
   ErButton,
   ErCard,
@@ -16,6 +17,7 @@ import {
   ErModal,
   ErSkeletonKpiGrid,
   ErSkeletonListRows,
+  type LinkedBankAccount,
 } from '@/components/er';
 
 interface FinancialOp {
@@ -93,6 +95,7 @@ function WalletContent() {
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('');
   const [withdrawLoading, setWithdrawLoading] = useState(false);
+  const [linkedBank, setLinkedBank] = useState<LinkedBankAccount | null>(null);
 
   const loadWallet = async () => {
     setLoading(true);
@@ -230,7 +233,7 @@ function WalletContent() {
       if (!res.ok || !result.success) {
         throw new Error(result?.error || 'Withdrawal request failed');
       }
-      toast.success('Payout request submitted');
+      toast.success(result?.message || 'Payout request submitted');
       setIsWithdrawOpen(false);
       setWithdrawAmount('');
       window.dispatchEvent(new Event('er-wallet-updated'));
@@ -330,6 +333,9 @@ function WalletContent() {
           </p>
         </ErCard>
       </div>
+
+      {/* Payout Bank Account Linking & Verification */}
+      <ErBankAccountCard onLinkedChange={setLinkedBank} />
 
       {/* Bottom 2-Column Layout: Ledger + CampusPass */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -486,25 +492,40 @@ function WalletContent() {
         subtitle={`Available balance: ${formatCurrency(balance)}`}
         onClose={() => setIsWithdrawOpen(false)}
       >
-        <form onSubmit={handleWithdraw} className="space-y-4">
-          <ErFormField id="wallet-withdraw-amount" label="Amount (₦)" hint="Minimum payout is ₦100 (temporarily unlocked)." required>
-            <ErInput
-              id="wallet-withdraw-amount"
-              type="number"
-              min={100}
-              max={balance}
-              step={100}
-              mono
-              placeholder="100"
-              value={withdrawAmount}
-              onChange={(e) => setWithdrawAmount(e.target.value)}
-              required
-            />
-          </ErFormField>
-          <ErButton type="submit" variant="primary" fullWidth isLoading={withdrawLoading}>
-            Confirm Bank Payout
-          </ErButton>
-        </form>
+        {!linkedBank ? (
+          <div className="space-y-4">
+            <ErBanner variant="danger">
+              You need to link and verify a Nigerian bank account before requesting a payout.
+            </ErBanner>
+            <ErButton variant="primary" fullWidth onClick={() => setIsWithdrawOpen(false)}>
+              Link bank account on Wallet page
+            </ErButton>
+          </div>
+        ) : (
+          <form onSubmit={handleWithdraw} className="space-y-4">
+            <ErBanner variant="info">
+              Sending to <strong>{linkedBank.accountName}</strong> · {linkedBank.bankName} (
+              <span className="font-mono">{linkedBank.accountNumber}</span>)
+            </ErBanner>
+            <ErFormField id="wallet-withdraw-amount" label="Amount (₦)" hint="Minimum payout is ₦100 (temporarily unlocked)." required>
+              <ErInput
+                id="wallet-withdraw-amount"
+                type="number"
+                min={100}
+                max={balance}
+                step={100}
+                mono
+                placeholder="100"
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                required
+              />
+            </ErFormField>
+            <ErButton type="submit" variant="primary" fullWidth isLoading={withdrawLoading} loadingLabel="Processing payout…">
+              Confirm Bank Payout
+            </ErButton>
+          </form>
+        )}
       </ErModal>
     </div>
   );
