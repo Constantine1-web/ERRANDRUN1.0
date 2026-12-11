@@ -24,6 +24,13 @@ export default function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSubmitted, setForgotSubmitted] = useState(false);
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+
+  React.useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const t = setTimeout(() => setForgotCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [forgotCooldown]);
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,8 +67,7 @@ export default function LoginPage() {
     }
   };
 
-  const handleForgotPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendResetLink = async () => {
     if (!forgotEmail.trim()) {
       toast.error('Enter your email address.');
       return;
@@ -69,16 +75,27 @@ export default function LoginPage() {
     setForgotLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       });
       if (error) throw error;
       setForgotSubmitted(true);
-      toast.success('Password reset link sent');
+      setForgotCooldown(30);
+      toast.success('Password reset link sent — check your inbox and spam folder.');
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to send reset link');
+      const msg = err?.message || 'Failed to send reset link';
+      toast.error(
+        msg.toLowerCase().includes('rate')
+          ? 'Email rate limit reached. Please wait a minute or configure custom SMTP in Supabase.'
+          : msg,
+      );
     } finally {
       setForgotLoading(false);
     }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendResetLink();
   };
 
   return (
@@ -176,9 +193,19 @@ export default function LoginPage() {
         {forgotSubmitted ? (
           <div className="space-y-4">
             <ErBanner variant="info">
-              Reset link sent to <strong>{forgotEmail}</strong>. Check your inbox.
+              Reset link sent to <strong>{forgotEmail}</strong>. Check your inbox and spam folder.
             </ErBanner>
-            <ErButton variant="secondary" fullWidth onClick={() => setShowForgotModal(false)}>
+            <ErButton
+              variant="secondary"
+              fullWidth
+              isLoading={forgotLoading}
+              loadingLabel="Resending…"
+              disabled={forgotCooldown > 0}
+              onClick={sendResetLink}
+            >
+              {forgotCooldown > 0 ? `Resend reset link (${forgotCooldown}s)` : 'Resend reset link'}
+            </ErButton>
+            <ErButton variant="primary" fullWidth onClick={() => setShowForgotModal(false)}>
               Back to Sign In
             </ErButton>
           </div>

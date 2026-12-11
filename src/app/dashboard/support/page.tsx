@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { authFetch } from '@/lib/apiClient';
 import { ErBanner, ErButton, ErCard, ErFormField, ErInput, ErTextarea } from '@/components/er';
 
 const FAQS = [
@@ -27,18 +28,46 @@ const FAQS = [
 export default function SupportPage() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
+    setSent(false);
+
     if (!subject.trim() || !message.trim()) {
       toast.error('Please enter a subject and message.');
       return;
     }
-    setSent(true);
-    setSubject('');
-    setMessage('');
-    toast.success('Support message received');
+
+    setSending(true);
+    try {
+      const res = await authFetch('/api/support', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: subject.trim(),
+          message: message.trim(),
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'Could not send support message');
+      }
+
+      setSent(true);
+      setSubject('');
+      setMessage('');
+      toast.success('Support email sent! Check your inbox for confirmation.');
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to send support message';
+      setErrorMsg(msg);
+      toast.error(msg);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -47,7 +76,9 @@ export default function SupportPage() {
         <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
           Help &amp; Support
         </h1>
-        <p className="text-sm text-er-muted">Answers on escrow, Delivery PINs, CampusPass, and Runner verification.</p>
+        <p className="text-sm text-er-muted">
+          Answers on escrow, Delivery PINs, CampusPass, and Runner verification.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -65,15 +96,19 @@ export default function SupportPage() {
 
         <ErCard padding="lg" className="lg:col-span-5 space-y-4">
           <h2 className="text-lg font-bold text-er-text">Contact campus support</h2>
+
           {sent && (
             <ErBanner variant="info">
-              Your message has been logged. For urgent active errand disputes, open{' '}
+              Your email has been sent to campus support and a confirmation was sent to your inbox. For urgent active errand disputes, open{' '}
               <Link href="/dashboard/errands" className="underline font-bold">
                 Activity
               </Link>{' '}
               and select Report Issue.
             </ErBanner>
           )}
+
+          {errorMsg && <ErBanner variant="danger">{errorMsg}</ErBanner>}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <ErFormField id="support-subject" label="Subject" required>
               <ErInput
@@ -94,7 +129,14 @@ export default function SupportPage() {
                 required
               />
             </ErFormField>
-            <ErButton type="submit" variant="primary" fullWidth>
+            <ErButton
+              type="submit"
+              variant="primary"
+              fullWidth
+              isLoading={sending}
+              loadingLabel="Sending…"
+              isSuccess={sent}
+            >
               Send message
             </ErButton>
           </form>

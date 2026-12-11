@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
-import { Loader } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { ErButton, ErCard, ErSkeletonFormCard } from '@/components/er';
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -15,8 +16,15 @@ export default function AuthCallbackPage() {
       try {
         const url = new URL(window.location.href);
         const code = url.searchParams.get('code');
+        const nextParam = url.searchParams.get('next');
         const error = url.searchParams.get('error');
         const errorDescription = url.searchParams.get('error_description');
+
+        // Only allow safe relative redirect paths starting with '/'
+        const safeNext =
+          nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+            ? nextParam
+            : '/dashboard/user';
 
         if (error) {
           setErrorMsg(errorDescription || error);
@@ -28,13 +36,12 @@ export default function AuthCallbackPage() {
         if (code) {
           const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) {
-             console.warn('Exchange error:', exchangeError);
-             throw exchangeError;
+            throw exchangeError;
           }
         }
 
-        // Wait a small bit for session to populate locally if using hash fragment
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // Wait briefly for hash-fragment session hydration if applicable
+        await new Promise((resolve) => setTimeout(resolve, 400));
 
         const { data, error: sessionError } = await supabase.auth.getSession();
 
@@ -44,12 +51,15 @@ export default function AuthCallbackPage() {
           return;
         }
 
-        toast.success('Successfully signed in!');
-        router.push('/dashboard/user');
+        toast.success(
+          safeNext === '/reset-password'
+            ? 'Verified! Choose your new password.'
+            : 'Successfully signed in!',
+        );
+        router.replace(safeNext);
       } catch (err: any) {
-        console.warn('Callback error:', err);
-        setErrorMsg(err.message || 'An error occurred during sign in');
-        toast.error('Sign in failed. Please try again.');
+        setErrorMsg(err?.message || 'An error occurred during sign in');
+        toast.error('Authentication failed. Please try again.');
         setTimeout(() => router.push('/login'), 3000);
       }
     };
@@ -58,21 +68,21 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-dark-base flex items-center justify-center">
-      <div className="text-center p-8 bg-white/5 border border-white/10 rounded-2xl max-w-sm w-full mx-4">
+    <div className="min-h-screen bg-er-bg text-er-text flex items-center justify-center p-6">
+      <div className="w-full max-w-[440px]">
         {errorMsg ? (
-          <div>
-            <div className="text-rose-400 text-4xl mb-4">?</div>
-            <p className="text-white font-medium mb-2">Sign in failed</p>
-            <p className="text-white/60 text-sm mb-6">{errorMsg}</p>
-            <button onClick={() => router.push('/login')} className="btn-secondary w-full">Back to Login</button>
-          </div>
+          <ErCard padding="lg" className="text-center space-y-4">
+            <div className="w-12 h-12 rounded-full bg-er-danger-soft text-er-danger-text mx-auto flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-bold text-er-text">Verification failed</h1>
+            <p className="text-sm text-er-muted">{errorMsg}</p>
+            <ErButton variant="primary" fullWidth onClick={() => router.push('/login')}>
+              Back to Sign In
+            </ErButton>
+          </ErCard>
         ) : (
-          <div>
-            <Loader className="w-12 h-12 text-primary-400 animate-spin mx-auto mb-4" />
-            <p className="text-white font-medium">Authenticating...</p>
-            <p className="text-white/60 text-sm mt-2">Please wait while we securely sign you in.</p>
-          </div>
+          <ErSkeletonFormCard fields={3} />
         )}
       </div>
     </div>

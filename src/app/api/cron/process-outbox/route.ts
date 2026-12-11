@@ -25,6 +25,10 @@ function isAuthorized(request: NextRequest): boolean {
   return false;
 }
 
+export async function GET(request: NextRequest) {
+  return POST(request);
+}
+
 export async function POST(request: NextRequest) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized outbox processor invocation' }, { status: 401 });

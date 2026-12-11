@@ -11,6 +11,7 @@ import {
   ErButton,
   ErFormField,
   ErInput,
+  ErSkeletonFormCard,
 } from '@/components/er';
 
 function SignupFormContent() {
@@ -26,6 +27,14 @@ function SignupFormContent() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  React.useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
 
   const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
@@ -69,6 +78,7 @@ function SignupFormContent() {
         email: email.trim(),
         password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: { full_name: fullName.trim(), student_id: cleanedMatric, phone_number: phone.trim(), role },
         },
       });
@@ -87,11 +97,34 @@ function SignupFormContent() {
       }
 
       setSubmitted(true);
+      setResendCooldown(30);
       toast.success('Account created! Check your email to verify.');
     } catch (err: any) {
       toast.error(err?.message || 'Registration failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!email.trim() || resendCooldown > 0) return;
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw error;
+      setResendCooldown(30);
+      toast.success('Verification email resent! Check your inbox and spam folder.');
+    } catch (err: any) {
+      const msg = err?.message || 'Could not resend verification email';
+      toast.error(msg.toLowerCase().includes('rate') ? 'Too many email requests. Please wait a minute and try again.' : msg);
+    } finally {
+      setResending(false);
     }
   };
 
@@ -124,11 +157,25 @@ function SignupFormContent() {
           <ErBanner variant="info">
             We sent an activation link to <strong>{email}</strong>. Confirm your email to sign in.
           </ErBanner>
-          <Link href="/login" className="block">
-            <ErButton variant="primary" fullWidth>
-              Back to Sign In
+          <div className="space-y-3">
+            <ErButton
+              variant="secondary"
+              fullWidth
+              isLoading={resending}
+              loadingLabel="Resending…"
+              disabled={resendCooldown > 0}
+              onClick={handleResendVerification}
+            >
+              {resendCooldown > 0
+                ? `Resend verification email (${resendCooldown}s)`
+                : 'Resend verification email'}
             </ErButton>
-          </Link>
+            <Link href="/login" className="block">
+              <ErButton variant="primary" fullWidth>
+                Back to Sign In
+              </ErButton>
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="space-y-5">
@@ -265,7 +312,15 @@ function SignupFormContent() {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-er-bg text-sm text-er-muted">Loading registration...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-er-bg p-6">
+          <div className="w-full max-w-[440px]">
+            <ErSkeletonFormCard fields={5} />
+          </div>
+        </div>
+      }
+    >
       <SignupFormContent />
     </Suspense>
   );
