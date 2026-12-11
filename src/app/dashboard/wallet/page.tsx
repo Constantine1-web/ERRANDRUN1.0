@@ -212,8 +212,8 @@ function WalletContent() {
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const numeric = Number(withdrawAmount);
-    if (!numeric || numeric < 2000) {
-      toast.error('Minimum payout is ₦2,000');
+    if (!numeric || numeric < 100) {
+      toast.error('Minimum payout is ₦100');
       return;
     }
     if (numeric > balance) {
@@ -233,6 +233,7 @@ function WalletContent() {
       toast.success('Payout request submitted');
       setIsWithdrawOpen(false);
       setWithdrawAmount('');
+      window.dispatchEvent(new Event('er-wallet-updated'));
       loadWallet();
     } catch (err: any) {
       toast.error(err?.message || 'Withdrawal failed');
@@ -261,7 +262,8 @@ function WalletContent() {
     }
   };
 
-  const canWithdraw = user?.role === 'runner' || user?.role === 'admin';
+  // TEMPORARY: unlocked for all signed-in users until re-locked to runner/admin
+  const canWithdraw = Boolean(user) || balance > 0;
 
   return (
     <div className="space-y-6">
@@ -485,15 +487,15 @@ function WalletContent() {
         onClose={() => setIsWithdrawOpen(false)}
       >
         <form onSubmit={handleWithdraw} className="space-y-4">
-          <ErFormField id="wallet-withdraw-amount" label="Amount (₦)" hint="Minimum payout is ₦2,000." required>
+          <ErFormField id="wallet-withdraw-amount" label="Amount (₦)" hint="Minimum payout is ₦100 (temporarily unlocked)." required>
             <ErInput
               id="wallet-withdraw-amount"
               type="number"
-              min={2000}
+              min={100}
               max={balance}
-              step={500}
+              step={100}
               mono
-              placeholder="2000"
+              placeholder="100"
               value={withdrawAmount}
               onChange={(e) => setWithdrawAmount(e.target.value)}
               required

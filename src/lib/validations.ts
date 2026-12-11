@@ -24,7 +24,8 @@ export const CreateErrandSchema = z.object({
 });
 
 export const WithdrawSchema = z.object({
-  amount: z.number().int('Amount must be a whole integer').min(2000, 'Minimum withdrawal is ₦2,000').max(1000000, 'Maximum single withdrawal is ₦1,000,000'),
+  // TEMPORARY: lowered from 2000 to 100 while withdrawals are unlocked for live test withdrawal
+  amount: z.number().int('Amount must be a whole integer').min(100, 'Minimum withdrawal is ₦100').max(1000000, 'Maximum single withdrawal is ₦1,000,000'),
 });
 
 export const VerifyPinSchema = z.object({
