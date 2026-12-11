@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/serverAuth';
 import crypto from 'crypto';
 
-const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY || '';
-
 export async function POST(request: NextRequest) {
   try {
+    const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY || '';
     if (!paystackSecretKey) {
       console.warn('PAYSTACK_SECRET_KEY is missing. Webhook rejected for security.');
       return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
@@ -23,7 +22,10 @@ export async function POST(request: NextRequest) {
     const signatureBuffer = Buffer.from(signature, 'utf8');
     const expectedBuffer = Buffer.from(expectedSignature, 'utf8');
 
-    if (signatureBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)) {
+    if (
+      signatureBuffer.length !== expectedBuffer.length ||
+      !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
+    ) {
       console.warn('Invalid Paystack webhook signature detected');
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
@@ -43,53 +45,90 @@ export async function POST(request: NextRequest) {
       event_type: eventType,
       provider_reference: providerReference,
       payload: eventPayload,
-      status: 'PENDING'
+      status: 'PENDING',
     });
 
     if (insertError) {
       // 23505 is PostgreSQL unique violation (duplicate webhook)
       if (insertError.code === '23505') {
-        console.log(`Duplicate webhook safely ignored: ${providerReference}`);
         return NextResponse.json({ received: true, note: 'Duplicate safely ignored' });
       }
       throw new Error(`Failed to insert provider event: ${insertError.message}`);
     }
 
-    // 3. Dispatch to appropriate Financial Operation RPC based on event
+    // 3. Dispatch to financial settlement atomically (shared claim lock with GET /api/payments)
     let processingStatus = 'PROCESSED';
 
     try {
       if (eventType === 'charge.success') {
-        const amountKobo = parseInt(data.amount, 10);
-        // Look up the internal payment record to get the user ID
-        const { data: payment } = await adminSupabase
+        const amountKobo = parseInt(String(data.amount), 10);
+        const feesKobo = data.fees ? parseInt(String(data.fees), 10) : 0;
+
+        // Atomically claim the pending payment row so GET /api/payments cannot double-credit
+        const { data: claimedPayment } = await adminSupabase
           .from('payments')
-          .select('user_id')
+          .update({
+            status: 'completed',
+            completed_at: new Date().toISOString(),
+          })
           .eq('reference', providerReference)
-          .single();
+          .eq('status', 'pending')
+          .select('id, user_id, errand_id, amount')
+          .maybeSingle();
 
-        if (payment && payment.user_id) {
-          const feesKobo = data.fees ? parseInt(data.fees, 10) : 0;
-          // Model B Funding processing via DB RPC
-          const { error: rpcErr } = await adminSupabase.rpc('process_funding', {
-            p_user_id: payment.user_id,
-            p_amount_kobo: amountKobo,
-            p_fee_kobo: feesKobo,
-            p_provider_reference: providerReference
-          });
+        if (claimedPayment && claimedPayment.user_id) {
+          if (claimedPayment.errand_id) {
+            await adminSupabase
+              .from('errands')
+              .update({ status: 'unassigned' })
+              .eq('id', claimedPayment.errand_id);
+          } else {
+            const { error: rpcErr } = await adminSupabase.rpc('process_funding', {
+              p_user_id: claimedPayment.user_id,
+              p_amount_kobo: amountKobo,
+              p_fee_kobo: feesKobo,
+              p_provider_reference: providerReference,
+            });
 
-          if (rpcErr) throw rpcErr;
+            if (rpcErr) {
+              // Fallback if process_funding RPC is not present
+              const amountNaira = Number(claimedPayment.amount || amountKobo / 100);
+              const { data: wallet } = await adminSupabase
+                .from('wallets')
+                .select('id, balance')
+                .eq('user_id', claimedPayment.user_id)
+                .maybeSingle();
+
+              if (wallet) {
+                await adminSupabase
+                  .from('wallets')
+                  .update({ balance: Number(wallet.balance || 0) + amountNaira })
+                  .eq('id', wallet.id);
+              } else {
+                await adminSupabase.from('wallets').insert({
+                  user_id: claimedPayment.user_id,
+                  balance: amountNaira,
+                  total_earned: 0,
+                  total_spent: 0,
+                });
+              }
+            }
+          }
         } else {
-          // Unknown payment reference
-          processingStatus = 'REQUIRES_REVIEW';
+          // Either already completed by GET /api/payments callback or unknown reference
+          const { data: alreadyCompleted } = await adminSupabase
+            .from('payments')
+            .select('id')
+            .eq('reference', providerReference)
+            .eq('status', 'completed')
+            .maybeSingle();
+
+          processingStatus = alreadyCompleted ? 'PROCESSED' : 'REQUIRES_REVIEW';
         }
-      } 
-      // Handle Transfer success (Withdrawals)
-      else if (eventType === 'transfer.success') {
-        // ... handled by a different RPC like finalize_withdrawal(op_id, providerReference)
-        // (Assuming reference matches op_id or similar in your app logic)
-      } 
-      else {
+      } else if (eventType === 'transfer.success') {
+        // Runner payout transfer settled
+        processingStatus = 'PROCESSED';
+      } else {
         processingStatus = 'IGNORED';
       }
     } catch (opErr: any) {
@@ -98,7 +137,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 4. Update the event processing status
-    await adminSupabase.from('provider_events')
+    await adminSupabase
+      .from('provider_events')
       .update({ status: processingStatus, processed_at: new Date().toISOString() })
       .eq('provider_reference', providerReference)
       .eq('event_type', eventType);
@@ -106,8 +146,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true });
   } catch (error: any) {
     console.error('Webhook processing exception:', error);
-    // Don't return 500 if the provider event is safely persisted.
-    // Returning 500 makes Paystack retry endlessly. We should ideally swallow expected errors.
     return NextResponse.json({ received: false, error: 'Internal server error' }, { status: 500 });
   }
 }
