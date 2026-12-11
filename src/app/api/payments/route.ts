@@ -29,7 +29,6 @@ async function creditWalletIdempotently(
 
   if (!rpcErr) return;
 
-  // Fallback when process_funding RPC is unavailable or already handled
   const { data: wallet } = await adminSupabase
     .from('wallets')
     .select('id, balance')
@@ -86,28 +85,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Create pending payment record in database
-    const { data: payment, error: dbError } = await adminSupabase
-      .from('payments')
-      .insert([
+    // Ensure user has a profiles row so FK constraints on payments/transactions/wallets never fail
+    await adminSupabase
+      .from('profiles')
+      .upsert(
         {
-          user_id: userId,
-          errand_id: errandId || null,
-          amount: numAmount,
-          payment_method: 'paystack',
-          status: 'pending',
-          created_at: new Date().toISOString(),
+          id: userId,
+          full_name:
+            authCheck.auth.profile?.full_name ||
+            (authCheck.auth.user.user_metadata?.full_name as string) ||
+            payerEmail.split('@')[0] ||
+            'Student',
+          role: authCheck.auth.profile?.role || 'user',
+          verification_status: authCheck.auth.profile?.verification_status || 'pending',
         },
-      ])
-      .select()
-      .single();
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
 
-    if (dbError || !payment) {
-      console.warn('Payment record insert error:', dbError);
-      return NextResponse.json({ success: false, error: 'Failed to initialize payment record' }, { status: 500 });
-    }
-
-    // 2. Initialize Paystack checkout
+    // 1. Initialize Paystack checkout first to obtain authoritative reference & checkout URL
+    let paystackInitData: any;
     try {
       const response = await axios.post(
         'https://api.paystack.co/transaction/initialize',
@@ -117,7 +113,6 @@ export async function POST(request: NextRequest) {
           currency: 'NGN',
           metadata: {
             userId,
-            paymentId: payment.id,
             errandId: errandId || null,
             ...(typeof metadata === 'object' && metadata !== null ? metadata : {}),
           },
@@ -134,22 +129,64 @@ export async function POST(request: NextRequest) {
         },
       );
 
-      await adminSupabase
-        .from('payments')
-        .update({ reference: response.data.data.reference })
-        .eq('id', payment.id);
-
-      return NextResponse.json({
-        success: true,
-        data: response.data.data,
-        paymentId: payment.id,
-      });
+      paystackInitData = response.data?.data;
+      if (!paystackInitData?.authorization_url || !paystackInitData?.reference) {
+        throw new Error('Invalid response returned by Paystack');
+      }
     } catch (paystackError: any) {
-      const detail = paystackError?.response?.data?.message || 'Failed to initialize payment with Paystack';
+      const detail = paystackError?.response?.data?.message || paystackError?.message || 'Failed to initialize payment with Paystack';
       console.warn('Paystack initialize error:', paystackError?.response?.data || paystackError);
-      await adminSupabase.from('payments').update({ status: 'failed' }).eq('id', payment.id);
       return NextResponse.json({ success: false, error: detail }, { status: 502 });
     }
+
+    const reference = paystackInitData.reference as string;
+
+    // 2. Persist pending payment record (try `payments`, fall back gracefully to `transactions`)
+    let paymentId: string | null = null;
+    const { data: paymentRow, error: paymentsErr } = await adminSupabase
+      .from('payments')
+      .insert([
+        {
+          user_id: userId,
+          errand_id: errandId || null,
+          amount: numAmount,
+          payment_method: 'paystack',
+          status: 'pending',
+          reference,
+          created_at: new Date().toISOString(),
+        },
+      ])
+      .select('id')
+      .maybeSingle();
+
+    if (!paymentsErr && paymentRow?.id) {
+      paymentId = paymentRow.id;
+    } else {
+      console.warn('payments table insert skipped, recording in transactions:', paymentsErr?.message);
+      const { data: txRow } = await adminSupabase
+        .from('transactions')
+        .insert([
+          {
+            user_id: userId,
+            amount: numAmount,
+            type: 'topup',
+            status: 'pending',
+            reference,
+            description: 'Paystack Wallet Top-up (pending)',
+            created_at: new Date().toISOString(),
+          },
+        ])
+        .select('id')
+        .maybeSingle();
+
+      if (txRow?.id) paymentId = txRow.id;
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: paystackInitData,
+      paymentId,
+    });
   } catch (error: any) {
     console.warn('Payment initialization error:', error);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
@@ -157,7 +194,7 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * GET: Verify Paystack payment by reference (idempotent with webhook)
+ * GET: Verify Paystack payment by reference (idempotent across payments, transactions, and webhook)
  */
 export async function GET(request: NextRequest) {
   try {
@@ -185,53 +222,99 @@ export async function GET(request: NextRequest) {
 
     const paystackData = response.data?.data;
 
-    if (paystackData?.status === 'success') {
-      // Ensure caller owns this payment record
-      const { data: existingPayment } = await adminSupabase
-        .from('payments')
-        .select('id, user_id, errand_id, amount, status')
-        .eq('reference', reference)
-        .maybeSingle();
+    if (paystackData?.status !== 'success') {
+      return NextResponse.json({ success: false, error: 'Payment verification failed' }, { status: 400 });
+    }
 
-      if (existingPayment && existingPayment.user_id !== authCheck.auth.user.id) {
+    const callerId = authCheck.auth.user.id;
+    const metaUserId = paystackData?.metadata?.userId || paystackData?.metadata?.user_id;
+    const metaErrandId = paystackData?.metadata?.errandId || null;
+
+    if (metaUserId && metaUserId !== callerId) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
+
+    const amountKobo = Number(paystackData.amount || 0);
+    const amountNaira = amountKobo / 100;
+    const feesKobo = Number(paystackData.fees || 0);
+
+    // 1. Check `payments` table first for atomic pending -> completed claim
+    const { data: existingPayment } = await adminSupabase
+      .from('payments')
+      .select('id, user_id, errand_id, amount, status')
+      .eq('reference', reference)
+      .maybeSingle();
+
+    if (existingPayment) {
+      if (existingPayment.user_id !== callerId) {
         return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
       }
+      if (existingPayment.status === 'completed') {
+        return NextResponse.json({ success: true, alreadyProcessed: true, data: paystackData });
+      }
 
-      // Atomically claim the pending payment so neither callback nor webhook can double-credit
-      const { data: claimedPayment } = await adminSupabase
+      const { data: claimed } = await adminSupabase
         .from('payments')
-        .update({
-          status: 'completed',
-          completed_at: new Date().toISOString(),
-        })
+        .update({ status: 'completed', completed_at: new Date().toISOString() })
         .eq('reference', reference)
         .eq('status', 'pending')
         .select('id, user_id, errand_id, amount')
         .maybeSingle();
 
-      if (claimedPayment) {
-        if (claimedPayment.errand_id) {
-          await adminSupabase
-            .from('errands')
-            .update({ status: 'unassigned' })
-            .eq('id', claimedPayment.errand_id);
+      if (claimed) {
+        if (claimed.errand_id) {
+          await adminSupabase.from('errands').update({ status: 'unassigned' }).eq('id', claimed.errand_id);
         } else {
-          const amountKobo = Number(paystackData.amount || Math.round(Number(claimedPayment.amount) * 100));
-          const feesKobo = Number(paystackData.fees || 0);
-          await creditWalletIdempotently(
-            claimedPayment.user_id,
-            Number(claimedPayment.amount),
-            amountKobo,
-            feesKobo,
-            reference,
-          );
+          await creditWalletIdempotently(claimed.user_id, Number(claimed.amount), amountKobo, feesKobo, reference);
         }
       }
 
       return NextResponse.json({ success: true, data: paystackData });
     }
 
-    return NextResponse.json({ success: false, error: 'Payment verification failed' }, { status: 400 });
+    // 2. Fallback: claim via `transactions` table (idempotent by reference)
+    const { data: existingTx } = await adminSupabase
+      .from('transactions')
+      .select('id, user_id, status')
+      .eq('reference', reference)
+      .maybeSingle();
+
+    if (existingTx?.status === 'success') {
+      return NextResponse.json({ success: true, alreadyProcessed: true, data: paystackData });
+    }
+
+    let shouldCredit = false;
+    if (existingTx?.status === 'pending') {
+      const { data: claimedTx } = await adminSupabase
+        .from('transactions')
+        .update({ status: 'success', description: 'Paystack Wallet Top-up' })
+        .eq('reference', reference)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+      shouldCredit = Boolean(claimedTx);
+    } else {
+      const { error: insErr } = await adminSupabase.from('transactions').insert({
+        user_id: callerId,
+        amount: amountNaira,
+        type: 'topup',
+        status: 'success',
+        reference,
+        description: 'Paystack Wallet Top-up',
+        created_at: new Date().toISOString(),
+      });
+      shouldCredit = !insErr;
+    }
+
+    if (shouldCredit) {
+      if (metaErrandId) {
+        await adminSupabase.from('errands').update({ status: 'unassigned' }).eq('id', metaErrandId);
+      } else {
+        await creditWalletIdempotently(callerId, amountNaira, amountKobo, feesKobo, reference);
+      }
+    }
+
+    return NextResponse.json({ success: true, data: paystackData });
   } catch (error: any) {
     console.warn('Payment verify GET error:', error?.response?.data || error);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });

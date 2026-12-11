@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
             }
           }
         } else {
-          // Either already completed by GET /api/payments callback or unknown reference
+          // Check if already settled via GET /api/payments or fallback to Paystack metadata
           const { data: alreadyCompleted } = await adminSupabase
             .from('payments')
             .select('id')
@@ -123,7 +123,73 @@ export async function POST(request: NextRequest) {
             .eq('status', 'completed')
             .maybeSingle();
 
-          processingStatus = alreadyCompleted ? 'PROCESSED' : 'REQUIRES_REVIEW';
+          const { data: txRow } = await adminSupabase
+            .from('transactions')
+            .select('id, user_id, status')
+            .eq('reference', providerReference)
+            .maybeSingle();
+
+          const metaUserId = data?.metadata?.userId || data?.metadata?.user_id || txRow?.user_id;
+
+          if (alreadyCompleted || txRow?.status === 'success') {
+            processingStatus = 'PROCESSED';
+          } else if (metaUserId) {
+            let claimedViaTx = false;
+            if (txRow?.status === 'pending') {
+              const { data: updatedTx } = await adminSupabase
+                .from('transactions')
+                .update({ status: 'success', description: 'Paystack Wallet Top-up' })
+                .eq('reference', providerReference)
+                .eq('status', 'pending')
+                .select('id')
+                .maybeSingle();
+              claimedViaTx = Boolean(updatedTx);
+            } else {
+              const { error: insErr } = await adminSupabase.from('transactions').insert({
+                user_id: metaUserId,
+                amount: amountKobo / 100,
+                type: 'topup',
+                status: 'success',
+                reference: providerReference,
+                description: 'Paystack Wallet Top-up',
+                created_at: new Date().toISOString(),
+              });
+              claimedViaTx = !insErr;
+            }
+
+            if (claimedViaTx) {
+              const { error: rpcErr } = await adminSupabase.rpc('process_funding', {
+                p_user_id: metaUserId,
+                p_amount_kobo: amountKobo,
+                p_fee_kobo: feesKobo,
+                p_provider_reference: providerReference,
+              });
+              if (rpcErr) {
+                const amountNaira = amountKobo / 100;
+                const { data: wallet } = await adminSupabase
+                  .from('wallets')
+                  .select('id, balance')
+                  .eq('user_id', metaUserId)
+                  .maybeSingle();
+                if (wallet) {
+                  await adminSupabase
+                    .from('wallets')
+                    .update({ balance: Number(wallet.balance || 0) + amountNaira })
+                    .eq('id', wallet.id);
+                } else {
+                  await adminSupabase.from('wallets').insert({
+                    user_id: metaUserId,
+                    balance: amountNaira,
+                    total_earned: 0,
+                    total_spent: 0,
+                  });
+                }
+              }
+            }
+            processingStatus = 'PROCESSED';
+          } else {
+            processingStatus = 'REQUIRES_REVIEW';
+          }
         }
       } else if (eventType === 'transfer.success') {
         // Runner payout transfer settled
