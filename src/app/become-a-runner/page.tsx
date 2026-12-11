@@ -8,20 +8,20 @@ export default function BecomeARunnerPage() {
     <div className="min-h-screen bg-er-bg text-er-text flex flex-col">
       {/* Header */}
       <header className="sticky top-0 er-topbar">
-        <div className="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-4">
-          <Link href="/" className="inline-flex items-center">
-            <Wordmark spaced tone="surface" />
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="inline-flex items-center shrink-0">
+            <Wordmark spaced tone="surface" className="whitespace-nowrap text-lg sm:text-xl" />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemeToggle variant="segmented" />
             <Link
               href="/login"
-              className="hidden sm:inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-er-text hover:text-er-green-text"
+              className="hidden sm:inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-er-text hover:text-er-green-text whitespace-nowrap"
             >
               Sign in
             </Link>
-            <Link href="/signup?role=runner">
-              <ErButton variant="primary" size="sm">
+            <Link href="/signup?role=runner" className="shrink-0">
+              <ErButton variant="primary" size="sm" className="whitespace-nowrap px-3 sm:px-4">
                 Apply to Run
               </ErButton>
             </Link>

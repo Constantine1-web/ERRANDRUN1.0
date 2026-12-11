@@ -38,7 +38,7 @@ export function ErAuthSplit({
       </aside>
 
       {/* Right Form Panel */}
-      <main className="relative flex items-center justify-center p-6 sm:p-12 bg-er-bg">
+      <main className="relative flex items-center justify-center px-6 pb-8 pt-20 sm:p-12 bg-er-bg">
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
           <ThemeToggle variant="segmented" />
         </div>
