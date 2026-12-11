@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase } from '@/lib/serverAuth';
+import { settlePaystackFunding } from '@/lib/paystackSettlement';
 import crypto from 'crypto';
 
 export async function POST(request: NextRequest) {
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true, note: 'Missing provider reference' });
     }
 
-    // 2. Persist the provider event (Idempotency layer 1)
+    // 2. Persist provider event (best-effort idempotency log)
     const { error: insertError } = await adminSupabase.from('provider_events').insert({
       provider: 'PAYSTACK',
       event_type: eventType,
@@ -48,168 +49,82 @@ export async function POST(request: NextRequest) {
       status: 'PENDING',
     });
 
-    if (insertError) {
-      // 23505 is PostgreSQL unique violation (duplicate webhook)
-      if (insertError.code === '23505') {
-        return NextResponse.json({ received: true, note: 'Duplicate safely ignored' });
-      }
-      throw new Error(`Failed to insert provider event: ${insertError.message}`);
+    if (insertError?.code === '23505') {
+      return NextResponse.json({ received: true, note: 'Duplicate safely ignored' });
     }
 
-    // 3. Dispatch to financial settlement atomically (shared claim lock with GET /api/payments)
+    // 3. Settle charge.success idempotently
     let processingStatus = 'PROCESSED';
 
     try {
       if (eventType === 'charge.success') {
         const amountKobo = parseInt(String(data.amount), 10);
         const feesKobo = data.fees ? parseInt(String(data.fees), 10) : 0;
+        const customerEmail = data?.customer?.email || null;
 
-        // Atomically claim the pending payment row so GET /api/payments cannot double-credit
-        const { data: claimedPayment } = await adminSupabase
-          .from('payments')
-          .update({
-            status: 'completed',
-            completed_at: new Date().toISOString(),
-          })
-          .eq('reference', providerReference)
-          .eq('status', 'pending')
-          .select('id, user_id, errand_id, amount')
-          .maybeSingle();
+        // Resolve userId from metadata -> payments -> transactions -> auth.users by email
+        let userId: string | null = data?.metadata?.userId || data?.metadata?.user_id || null;
 
-        if (claimedPayment && claimedPayment.user_id) {
-          if (claimedPayment.errand_id) {
-            await adminSupabase
-              .from('errands')
-              .update({ status: 'unassigned' })
-              .eq('id', claimedPayment.errand_id);
-          } else {
-            const { error: rpcErr } = await adminSupabase.rpc('process_funding', {
-              p_user_id: claimedPayment.user_id,
-              p_amount_kobo: amountKobo,
-              p_fee_kobo: feesKobo,
-              p_provider_reference: providerReference,
-            });
-
-            if (rpcErr) {
-              // Fallback if process_funding RPC is not present
-              const amountNaira = Number(claimedPayment.amount || amountKobo / 100);
-              const { data: wallet } = await adminSupabase
-                .from('wallets')
-                .select('id, balance')
-                .eq('user_id', claimedPayment.user_id)
-                .maybeSingle();
-
-              if (wallet) {
-                await adminSupabase
-                  .from('wallets')
-                  .update({ balance: Number(wallet.balance || 0) + amountNaira })
-                  .eq('id', wallet.id);
-              } else {
-                await adminSupabase.from('wallets').insert({
-                  user_id: claimedPayment.user_id,
-                  balance: amountNaira,
-                  total_earned: 0,
-                  total_spent: 0,
-                });
-              }
-            }
-          }
-        } else {
-          // Check if already settled via GET /api/payments or fallback to Paystack metadata
-          const { data: alreadyCompleted } = await adminSupabase
+        if (!userId) {
+          const { data: payRow } = await adminSupabase
             .from('payments')
-            .select('id')
+            .select('user_id')
             .eq('reference', providerReference)
-            .eq('status', 'completed')
             .maybeSingle();
+          if (payRow?.user_id) userId = payRow.user_id;
+        }
 
+        if (!userId) {
           const { data: txRow } = await adminSupabase
             .from('transactions')
-            .select('id, user_id, status')
+            .select('user_id')
             .eq('reference', providerReference)
             .maybeSingle();
+          if (txRow?.user_id) userId = txRow.user_id;
+        }
 
-          const metaUserId = data?.metadata?.userId || data?.metadata?.user_id || txRow?.user_id;
+        if (!userId && customerEmail) {
+          const { data: authUsers } = await adminSupabase.auth.admin.listUsers();
+          const match = authUsers?.users?.find(
+            (u) => u.email?.toLowerCase() === String(customerEmail).toLowerCase(),
+          );
+          if (match?.id) userId = match.id;
+        }
 
-          if (alreadyCompleted || txRow?.status === 'success') {
-            processingStatus = 'PROCESSED';
-          } else if (metaUserId) {
-            let claimedViaTx = false;
-            if (txRow?.status === 'pending') {
-              const { data: updatedTx } = await adminSupabase
-                .from('transactions')
-                .update({ status: 'success', description: 'Paystack Wallet Top-up' })
-                .eq('reference', providerReference)
-                .eq('status', 'pending')
-                .select('id')
-                .maybeSingle();
-              claimedViaTx = Boolean(updatedTx);
-            } else {
-              const { error: insErr } = await adminSupabase.from('transactions').insert({
-                user_id: metaUserId,
-                amount: amountKobo / 100,
-                type: 'topup',
-                status: 'success',
-                reference: providerReference,
-                description: 'Paystack Wallet Top-up',
-                created_at: new Date().toISOString(),
-              });
-              claimedViaTx = !insErr;
-            }
-
-            if (claimedViaTx) {
-              const { error: rpcErr } = await adminSupabase.rpc('process_funding', {
-                p_user_id: metaUserId,
-                p_amount_kobo: amountKobo,
-                p_fee_kobo: feesKobo,
-                p_provider_reference: providerReference,
-              });
-              if (rpcErr) {
-                const amountNaira = amountKobo / 100;
-                const { data: wallet } = await adminSupabase
-                  .from('wallets')
-                  .select('id, balance')
-                  .eq('user_id', metaUserId)
-                  .maybeSingle();
-                if (wallet) {
-                  await adminSupabase
-                    .from('wallets')
-                    .update({ balance: Number(wallet.balance || 0) + amountNaira })
-                    .eq('id', wallet.id);
-                } else {
-                  await adminSupabase.from('wallets').insert({
-                    user_id: metaUserId,
-                    balance: amountNaira,
-                    total_earned: 0,
-                    total_spent: 0,
-                  });
-                }
-              }
-            }
-            processingStatus = 'PROCESSED';
-          } else {
-            processingStatus = 'REQUIRES_REVIEW';
+        if (userId) {
+          const settled = await settlePaystackFunding({
+            userId,
+            email: customerEmail,
+            reference: providerReference,
+            amountKobo,
+            feesKobo,
+            errandId: data?.metadata?.errandId || null,
+          });
+          if (settled.error) {
+            processingStatus = 'FAILED';
+            console.error('Webhook settlement error:', settled.error);
           }
+        } else {
+          processingStatus = 'REQUIRES_REVIEW';
         }
       } else if (eventType === 'transfer.success') {
-        // Runner payout transfer settled
         processingStatus = 'PROCESSED';
       } else {
         processingStatus = 'IGNORED';
       }
     } catch (opErr: any) {
       processingStatus = 'FAILED';
-      console.error('Financial operation failed:', opErr);
+      console.error('Webhook processing error:', opErr);
     }
 
-    // 4. Update the event processing status
     await adminSupabase
       .from('provider_events')
       .update({ status: processingStatus, processed_at: new Date().toISOString() })
       .eq('provider_reference', providerReference)
-      .eq('event_type', eventType);
+      .eq('event_type', eventType)
+      .then(() => {});
 
-    return NextResponse.json({ received: true });
+    return NextResponse.json({ received: true, status: processingStatus });
   } catch (error: any) {
     console.error('Webhook processing exception:', error);
     return NextResponse.json({ received: false, error: 'Internal server error' }, { status: 500 });

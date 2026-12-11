@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
@@ -68,6 +68,7 @@ function getLedgerLabel(type: string): { title: string; positive: boolean } {
 }
 
 function WalletContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAppStore();
 
@@ -77,6 +78,7 @@ function WalletContent() {
   const [operations, setOperations] = useState<FinancialOp[]>([]);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
 
   // CampusPass state
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'semester'>('monthly');
@@ -142,13 +144,51 @@ function WalletContent() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.success) {
-          toast.success('Wallet funded successfully');
+          toast.success(
+            data.alreadyProcessed
+              ? 'Payment already credited to your wallet'
+              : 'Wallet funded successfully!',
+          );
+          if (typeof data.balance === 'number') {
+            setBalance(data.balance);
+          }
           loadWallet();
+          router.replace('/dashboard/wallet');
+        } else {
+          toast.error(data?.error || 'Could not verify Paystack payment');
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        toast.error('Network error verifying Paystack payment');
+      })
       .finally(() => setVerifying(false));
-  }, [searchParams]);
+  }, [searchParams, router]);
+
+  const handleSyncPaystack = async () => {
+    setReconciling(true);
+    try {
+      const res = await authFetch('/api/payments/reconcile', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data?.error || 'Could not sync Paystack payments');
+      }
+      if (data.creditedCount > 0) {
+        toast.success(`Credited ${formatCurrency(data.creditedNaira)} from Paystack!`);
+        if (typeof data.balance === 'number') setBalance(data.balance);
+        await loadWallet();
+      } else {
+        toast.success('Wallet is already up to date with Paystack.');
+        await loadWallet();
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Sync failed');
+    } finally {
+      setReconciling(false);
+    }
+  };
 
   const handleTopUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -241,6 +281,15 @@ function WalletContent() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <ErButton
+            variant="secondary"
+            size="sm"
+            isLoading={reconciling}
+            loadingLabel="Syncing…"
+            onClick={handleSyncPaystack}
+          >
+            Sync Payment
+          </ErButton>
           <ErButton
             variant="secondary"
             onClick={() => setIsWithdrawOpen(true)}
