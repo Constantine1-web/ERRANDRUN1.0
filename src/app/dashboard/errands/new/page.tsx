@@ -235,8 +235,9 @@ function NewErrandContent() {
                     }}
                     className={[
                       'min-h-[44px] px-4 rounded-er-control text-sm font-semibold border transition-colors',
+                      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
                       selected
-                        ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                        ? 'border-[var(--text)] bg-er-surface text-er-text border-2 shadow-[var(--shadow-card)]'
                         : 'border-er-border bg-er-surface text-er-text hover:bg-er-surface-hover',
                     ].join(' ')}
                   >
@@ -306,7 +307,7 @@ function NewErrandContent() {
             type="button"
             onClick={() => setMapPickerOpen(true)}
             aria-label="Pin pickup location on campus map"
-            className="w-full h-40 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex items-center justify-center hover:border-er-navy transition-colors"
+            className="w-full h-40 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex items-center justify-center hover:border-[var(--accent)] transition-colors"
           >
             <div className="absolute inset-y-0 left-1/3 w-2 bg-er-surface" aria-hidden="true" />
             <div className="absolute inset-x-0 top-1/2 h-2 bg-er-surface" aria-hidden="true" />

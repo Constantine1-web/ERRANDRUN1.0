@@ -35,9 +35,9 @@ export function ErFilterTabs<T extends string = string>({
             onClick={() => onChange(opt.value)}
             className={[
               'min-h-[44px] px-4 rounded-er-control text-sm font-semibold transition-colors',
-              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-er-navy',
+              'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
               isActive
-                ? 'bg-er-navy text-er-inverse border border-er-navy'
+                ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] border border-[var(--seg-active-bg)] shadow-[var(--shadow-card)]'
                 : 'bg-er-surface text-er-text border border-er-border hover:bg-er-surface-hover',
             ].join(' ')}
           >

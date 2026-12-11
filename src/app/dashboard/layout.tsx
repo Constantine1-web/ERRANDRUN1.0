@@ -151,7 +151,8 @@ export default function DashboardLayout({
   };
 
   // Full-bleed split screen for Verify Student ID (PDF 1 Page 3)
-  if (pathname === '/dashboard/verify') {
+  // and dedicated Admin Operations shell (PDF Page 9)
+  if (pathname === '/dashboard/verify' || pathname?.startsWith('/dashboard/admin')) {
     return <>{children}</>;
   }
 

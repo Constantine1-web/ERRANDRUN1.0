@@ -358,7 +358,7 @@ function WalletContent() {
                   className={[
                     'min-h-[48px] px-4 rounded-er-control text-left font-bold text-[15px] border transition-colors',
                     selectedPlan === 'monthly'
-                      ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                      ? 'border-[var(--text)] bg-er-surface text-er-text border-2 shadow-[var(--shadow-card)]'
                       : 'border-er-border-input bg-er-surface text-er-text hover:bg-er-surface-hover',
                   ].join(' ')}
                 >
@@ -372,7 +372,7 @@ function WalletContent() {
                   className={[
                     'min-h-[48px] px-4 rounded-er-control text-left font-bold text-[15px] border transition-colors',
                     selectedPlan === 'semester'
-                      ? 'border-er-navy bg-er-surface text-er-text border-[1.5px]'
+                      ? 'border-[var(--text)] bg-er-surface text-er-text border-2 shadow-[var(--shadow-card)]'
                       : 'border-er-border-input bg-er-surface text-er-text hover:bg-er-surface-hover',
                   ].join(' ')}
                 >
@@ -404,7 +404,7 @@ function WalletContent() {
             {[1000, 2000, 5000, 10000].map((amt) => (
               <ErButton
                 key={amt}
-                variant={Number(topUpAmount) === amt ? 'dark' : 'secondary'}
+                variant={Number(topUpAmount) === amt ? 'primary' : 'secondary'}
                 size="sm"
                 onClick={() => setTopUpAmount(String(amt))}
                 className="font-mono text-xs px-2"

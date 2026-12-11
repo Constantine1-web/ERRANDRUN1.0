@@ -1,30 +1,29 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useTheme } from 'next-themes';
 import toast from 'react-hot-toast';
+import {
+  AlertTriangle,
+  Eye,
+  Menu,
+  X,
+} from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { formatCurrency } from '@/utils/pricing';
-import {
-  ShieldCheck,
-  Radio,
-  Users,
-  AlertTriangle,
-  Wallet,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  ExternalLink,
-  Search,
-  Building2,
-  RefreshCw,
-  Sliders,
-  DollarSign
-} from 'lucide-react';
 import { FinancialLedgerHub } from '@/components/admin/FinancialLedgerHub';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import {
+  ErBadge,
+  ErButton,
+  ErCard,
+  ErFilterTabs,
+  ErInput,
+  ErModal,
+  Wordmark,
+  mapErrandStatusToBadge,
+} from '@/components/er';
 
 interface RunnerApp {
   id: string;
@@ -43,7 +42,7 @@ interface RunnerApp {
     student_id: string;
     phone_number: string;
     role: string;
-  account_status: string;
+    account_status?: string;
     verification_status: string;
     avatar_url?: string;
   };
@@ -57,6 +56,7 @@ interface ErrandRecord {
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
+  item_budget?: number;
   platform_fee: number;
   runner_amount: number;
   status: string;
@@ -96,9 +96,23 @@ interface UserProfile {
   phone_number: string;
   email: string;
   role: string;
+  account_status?: string;
   verification_status: string;
   created_at: string;
   wallets?: { balance: number; total_earned: number; total_spent: number }[];
+}
+
+interface PayoutRecord {
+  id: string;
+  amount: number;
+  status: string;
+  created_at: string;
+  profiles?: {
+    full_name?: string;
+    bank_name?: string;
+    account_number?: string;
+    account_name?: string;
+  };
 }
 
 interface PlatformStats {
@@ -113,12 +127,28 @@ interface PlatformStats {
   totalUsers: number;
 }
 
+type AdminSection =
+  | 'overview'
+  | 'verifications'
+  | 'errands'
+  | 'reports'
+  | 'payouts'
+  | 'ledger'
+  | 'users';
+
+function formatErrandCode(id: string): string {
+  return `#ER-${id.slice(0, 4).toUpperCase()}`;
+}
+
 function AdminGuard({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) { setAuthorized(false); return; }
+      if (!session) {
+        setAuthorized(false);
+        return;
+      }
       const { data } = await supabase
         .from('profiles')
         .select('role')
@@ -129,14 +159,28 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (authorized === null) {
-    return <div className="p-16 text-center text-xs text-slate-400">Authenticating Operations Credentials…</div>;
+    return (
+      <div className="min-h-screen bg-er-bg flex items-center justify-center p-8 text-sm text-er-muted">
+        Authenticating Operations Credentials…
+      </div>
+    );
   }
+
   if (!authorized) {
     return (
-      <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
-        <AlertTriangle className="w-10 h-10 text-rose-600 mx-auto" />
-        <h2 className="text-xl font-bold text-slate-900">Access Restricted</h2>
-        <p className="text-xs text-slate-500">Only verified platform administrators can enter the Operations Command Room.</p>
+      <div className="min-h-screen bg-er-bg flex items-center justify-center p-6">
+        <ErCard padding="lg" className="max-w-md w-full text-center space-y-4">
+          <div className="w-12 h-12 rounded-full bg-er-danger-soft text-er-danger-text mx-auto flex items-center justify-center">
+            <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-bold text-er-text">Access Restricted</h1>
+          <p className="text-sm text-er-muted">
+            Only verified platform administrators can enter the UniUyo Operations Center.
+          </p>
+          <Link href="/dashboard/user" className="inline-block">
+            <ErButton variant="primary">Back to Home</ErButton>
+          </Link>
+        </ErCard>
       </div>
     );
   }
@@ -144,80 +188,71 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-type TabId = 'student_verification' | 'verification' | 'users' | 'disputes' | 'errands' | 'payouts' | 'financials';
+const PRIMARY_NAV: { id: AdminSection; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'verifications', label: 'Verifications' },
+  { id: 'errands', label: 'Errands' },
+  { id: 'reports', label: 'Reports' },
+];
+
+const OPS_NAV: { id: AdminSection; label: string }[] = [
+  { id: 'payouts', label: 'Treasury Payouts' },
+  { id: 'ledger', label: 'Financial Ledger' },
+  { id: 'users', label: 'Users Directory' },
+];
 
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<TabId>('verification');
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Runner Apps State
-  const [appStatusFilter, setAppStatusFilter] = useState<'pending' | 'approved' | 'denied' | 'all'>('pending');
-  const [applications, setApplications] = useState<RunnerApp[]>([]);
-  const [loadingApps, setLoadingApps] = useState(true);
-  const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
-  const [processingId, setProcessingId] = useState<string | null>(null);
-  const [selectedDocUrl, setSelectedDocUrl] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
 
-  // Users / Student Verification State
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
-  const [userRoleFilter, setUserRoleFilter] = useState<string>('all');
-  const [userActionNotes, setUserActionNotes] = useState<Record<string, string>>({});
-  const [userSearchQuery, setUserSearchQuery] = useState('');
-
-  // Errands State
-  const [errands, setErrands] = useState<ErrandRecord[]>([]);
-  const [errandStatusFilter, setErrandStatusFilter] = useState<string>('all');
-  const [loadingErrands, setLoadingErrands] = useState(false);
-
-  // Disputes State
-  const [disputes, setDisputes] = useState<DisputeRecord[]>([]);
-  const [loadingDisputes, setLoadingDisputes] = useState(false);
-  const [disputeNotes, setDisputeNotes] = useState<Record<string, string>>({});
-
-  // Stats State
+  // Stats
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
 
-  // Payouts State
-  const [payouts, setPayouts] = useState<any[]>([]);
+  // Runner Verification Queue
+  const [appStatusFilter, setAppStatusFilter] = useState<'pending' | 'approved' | 'denied' | 'all'>('pending');
+  const [applications, setApplications] = useState<RunnerApp[]>([]);
+  const [loadingApps, setLoadingApps] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [selectedDocUrl, setSelectedDocUrl] = useState<string | null>(null);
+
+  // Errands
+  const [errands, setErrands] = useState<ErrandRecord[]>([]);
+  const [errandStatusFilter, setErrandStatusFilter] = useState<string>('all');
+  const [loadingErrands, setLoadingErrands] = useState(true);
+
+  // Reports / Disputes
+  const [disputes, setDisputes] = useState<DisputeRecord[]>([]);
+  const [loadingDisputes, setLoadingDisputes] = useState(true);
+  const [disputeNotes, setDisputeNotes] = useState<Record<string, string>>({});
+  const [resolveTarget, setResolveTarget] = useState<DisputeRecord | null>(null);
+  const [resolvingDispute, setResolvingDispute] = useState(false);
+
+  // Payouts
+  const [payouts, setPayouts] = useState<PayoutRecord[]>([]);
   const [loadingPayouts, setLoadingPayouts] = useState(false);
   const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
 
-  // Search
-  const [searchQuery, setSearchQuery] = useState('');
+  // Users
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [userRoleFilter, setUserRoleFilter] = useState<string>('all');
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [userActionNotes, setUserActionNotes] = useState<Record<string, string>>({});
 
-  // ── Fetchers ──────────────────────────────────────────────────────────────
-  const fetchUsers = useCallback(async (statusFilter?: string) => {
-    try {
-      setLoadingUsers(true);
-      const res = await authFetch(`/api/admin/users?role=${userRoleFilter}${statusFilter ? `&verification_status=${statusFilter}` : ''}${userSearchQuery ? `&search=${encodeURIComponent(userSearchQuery)}` : ''}`);
-      const data = await res.json();
-      if (data.success) setUsers(data.data || []);
-    } catch {
-      toast.error('Could not load users');
-    } finally {
-      setLoadingUsers(false);
-    }
-  }, [userRoleFilter, userSearchQuery]);
-
-  const fetchPayouts = useCallback(async () => {
-    setLoadingPayouts(true);
-    try {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('*, profiles(full_name, bank_name, account_number, account_name)')
-        .eq('type', 'withdrawal')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setPayouts(data || []);
-    } catch {
-      toast.error('Failed to load pending payouts');
-    } finally {
-      setLoadingPayouts(false);
-    }
+  useEffect(() => {
+    setMounted(true);
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // ── Fetchers ──────────────────────────────────────────────────────────────
   const fetchStats = useCallback(async () => {
     try {
       setLoadingStats(true);
@@ -231,10 +266,11 @@ export default function AdminDashboard() {
     }
   }, []);
 
-  const fetchApplications = useCallback(async () => {
+  const fetchApplications = useCallback(async (statusOverride?: string) => {
     try {
       setLoadingApps(true);
-      const res = await authFetch(`/api/admin/runners?status=${appStatusFilter}`);
+      const status = statusOverride ?? appStatusFilter;
+      const res = await authFetch(`/api/admin/runners?status=${status}`);
       const data = await res.json();
       if (data.success) setApplications(data.data || []);
     } catch {
@@ -244,10 +280,11 @@ export default function AdminDashboard() {
     }
   }, [appStatusFilter]);
 
-  const fetchErrands = useCallback(async () => {
+  const fetchErrands = useCallback(async (statusOverride?: string) => {
     try {
       setLoadingErrands(true);
-      const res = await authFetch(`/api/admin/errands?status=${errandStatusFilter}`);
+      const status = statusOverride ?? errandStatusFilter;
+      const res = await authFetch(`/api/admin/errands?status=${status}`);
       const data = await res.json();
       if (data.success) setErrands(data.data || []);
     } catch {
@@ -264,69 +301,79 @@ export default function AdminDashboard() {
       const data = await res.json();
       if (data.success) setDisputes(data.data || []);
     } catch {
-      toast.error('Failed to fetch disputes');
+      toast.error('Failed to fetch reported issues');
     } finally {
       setLoadingDisputes(false);
     }
   }, []);
 
-  useEffect(() => { fetchStats(); }, [fetchStats]);
+  const fetchPayouts = useCallback(async () => {
+    setLoadingPayouts(true);
+    try {
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*, profiles(full_name, bank_name, account_number, account_name)')
+        .eq('type', 'withdrawal')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      setPayouts((data as PayoutRecord[]) || []);
+    } catch {
+      toast.error('Failed to load pending payouts');
+    } finally {
+      setLoadingPayouts(false);
+    }
+  }, []);
+
+  const fetchUsers = useCallback(async () => {
+    try {
+      setLoadingUsers(true);
+      const res = await authFetch(
+        `/api/admin/users?role=${userRoleFilter}${userSearchQuery ? `&search=${encodeURIComponent(userSearchQuery)}` : ''}`,
+      );
+      const data = await res.json();
+      if (data.success) setUsers(data.data || []);
+    } catch {
+      toast.error('Could not load users');
+    } finally {
+      setLoadingUsers(false);
+    }
+  }, [userRoleFilter, userSearchQuery]);
+
+  // Initial overview load
+  useEffect(() => {
+    fetchStats();
+    fetchApplications('pending');
+    fetchErrands('all');
+    fetchDisputes();
+  }, [fetchStats, fetchApplications, fetchErrands, fetchDisputes]);
 
   useEffect(() => {
-    if (activeTab === 'verification') fetchApplications();
-    if (activeTab === 'errands') fetchErrands();
-    if (activeTab === 'disputes') fetchDisputes();
-    if (activeTab === 'payouts') fetchPayouts();
-                if (activeTab === 'student_verification') fetchUsers('pending');
-                if (activeTab === 'users') fetchUsers();
-    if (activeTab === 'student_verification') fetchUsers('pending');
-    if (activeTab === 'users') fetchUsers();
-  }, [activeTab, fetchApplications, fetchErrands, fetchDisputes, fetchPayouts, fetchUsers]);
+    if (activeSection === 'verifications') fetchApplications();
+    if (activeSection === 'errands') fetchErrands();
+    if (activeSection === 'reports') fetchDisputes();
+    if (activeSection === 'payouts') fetchPayouts();
+    if (activeSection === 'users') fetchUsers();
+  }, [activeSection, fetchApplications, fetchErrands, fetchDisputes, fetchPayouts, fetchUsers]);
 
-  // ── Action Handlers ───────────────────────────────────────────────────────
-  const handleUserAction = async (userId: string, action: 'approve_student' | 'reject_student' | 'suspend_user' | 'reactivate_user') => {
-    try {
-      setProcessingId(userId);
-      const reason = userActionNotes[userId] || '';
-      if (['reject_student', 'suspend_user'].includes(action) && !reason) {
-        toast.error('A reason is required for this action');
-        return;
-      }
-      
-      const res = await authFetch('/api/admin/users/action', {
-        method: 'POST',
-        body: JSON.stringify({ userId, action, reason }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Action failed');
-      
-      toast.success(data.message || 'User updated successfully');
-      
-      if (activeTab === 'student_verification') fetchUsers('pending');
-      else fetchUsers();
-      
-      setUserActionNotes(prev => ({...prev, [userId]: ''}));
-    } catch (err: any) {
-      toast.error(err.message || 'Action failed');
-    } finally {
-      setProcessingId(null);
-    }
-  };
-
+  // ── Actions ───────────────────────────────────────────────────────────────
   const handleReview = async (app: RunnerApp, action: 'approve' | 'reject') => {
     try {
       setProcessingId(app.id);
-      const notes = adminNotes[app.id] || '';
       const res = await authFetch('/api/admin/runners', {
         method: 'POST',
-        body: JSON.stringify({ applicationId: app.id, action: action === 'approve' ? 'approve' : 'deny', notes }),
+        body: JSON.stringify({
+          applicationId: app.id,
+          action: action === 'approve' ? 'approve' : 'deny',
+          notes: '',
+        }),
       });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || 'Review failed');
       toast.success(action === 'approve' ? 'Runner verified and activated!' : 'Application rejected');
       await Promise.all([fetchApplications(), fetchStats()]);
     } catch (error: any) {
-      toast.error(error.message || 'Action failed');
+      toast.error(error?.message || 'Action failed');
     } finally {
       setProcessingId(null);
     }
@@ -343,7 +390,33 @@ export default function AdminDashboard() {
       toast.success(data.message || 'Errand state updated');
       await Promise.all([fetchErrands(), fetchStats()]);
     } catch (err: any) {
-      toast.error(err.message || 'Failed to update errand');
+      toast.error(err?.message || 'Failed to update errand');
+    }
+  };
+
+  const handleResolveDispute = async (
+    d: DisputeRecord,
+    action: 'refund' | 'payout_runner' | 'no_action',
+  ) => {
+    setResolvingDispute(true);
+    try {
+      const res = await authFetch('/api/admin/disputes/resolve', {
+        method: 'POST',
+        body: JSON.stringify({
+          disputeId: d.id,
+          resolutionType: action,
+          adminNotes: disputeNotes[d.id] || '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Resolution failed');
+      toast.success('Report marked resolved');
+      setResolveTarget(null);
+      await Promise.all([fetchDisputes(), fetchStats()]);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to resolve report');
+    } finally {
+      setResolvingDispute(false);
     }
   };
 
@@ -356,608 +429,878 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast.success('Payout transferred via Paystack!');
+      toast.success('Payout transferred via Paystack');
       fetchPayouts();
     } catch (err: any) {
-      toast.error(err.message || 'Failed to process payout');
+      toast.error(err?.message || 'Failed to process payout');
     } finally {
       setProcessingPayoutId(null);
     }
   };
 
-  const handleResolveDispute = async (d: DisputeRecord, action: 'refund' | 'payout_runner' | 'no_action') => {
+  const handleUserAction = async (
+    userId: string,
+    action: 'approve_student' | 'reject_student' | 'suspend_user' | 'reactivate_user',
+  ) => {
     try {
-      const res = await authFetch('/api/admin/disputes/resolve', {
+      setProcessingId(userId);
+      const reason = userActionNotes[userId] || '';
+      if (['reject_student', 'suspend_user'].includes(action) && !reason) {
+        toast.error('A reason is required for this action');
+        return;
+      }
+      const res = await authFetch('/api/admin/users/action', {
         method: 'POST',
-        body: JSON.stringify({
-          disputeId: d.id,
-          resolutionType: action,
-          adminNotes: disputeNotes[d.id] || '',
-        }),
+        body: JSON.stringify({ userId, action, reason }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Resolution failed');
-      toast.success('Dispute resolved & escrow settled!');
-      fetchDisputes();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Action failed');
+      toast.success(data.message || 'User updated');
+      fetchUsers();
+      setUserActionNotes((prev) => ({ ...prev, [userId]: '' }));
     } catch (err: any) {
-      toast.error(err.message || 'Failed to resolve dispute');
+      toast.error(err?.message || 'Action failed');
+    } finally {
+      setProcessingId(null);
     }
   };
 
-  return (
-    <AdminGuard>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-8 animate-fadeIn">
+  // Derived Overview Metrics
+  const pendingApps = useMemo(
+    () => applications.filter((a) => a.status === 'pending'),
+    [applications],
+  );
+  const openDisputes = useMemo(
+    () => disputes.filter((d) => d.status === 'open' || d.status === 'under_review'),
+    [disputes],
+  );
+  const heldInEscrow = useMemo(() => {
+    const activeEscrow = errands
+      .filter((e) => !['completed', 'cancelled'].includes(e.status))
+      .reduce((acc, e) => acc + Number(e.total_fee || 0) + Number(e.item_budget || 0), 0);
+    return activeEscrow > 0 ? activeEscrow : Number(stats?.totalVolume || 0);
+  }, [errands, stats]);
 
-        {/* ── TOP OPS ROOM BANNER ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse"></span>
-              <span className="text-[10px] font-black uppercase tracking-widest text-purple-700">
-                Command & Control
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Campus Operations Center
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live oversight of campus tasks, runner verifications, escrow disputes, and treasury payouts.
-            </p>
-          </div>
+  const isDark = mounted && resolvedTheme === 'dark';
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                fetchStats();
-                if (activeTab === 'verification') fetchApplications();
-                if (activeTab === 'errands') fetchErrands();
-                if (activeTab === 'disputes') fetchDisputes();
-                if (activeTab === 'payouts') fetchPayouts();
-              }}
-              className="text-xs font-bold gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-              Refresh Grid
-            </Button>
-          </div>
+  const renderSidebarNav = () => (
+    <div className="flex flex-col h-full justify-between px-4 py-7">
+      <div className="space-y-8">
+        <div className="px-2 flex items-center justify-between">
+          <Link href="/dashboard/admin" onClick={() => setActiveSection('overview')}>
+            <Wordmark spaced />
+          </Link>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileNavOpen(false)}
+            className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control text-[var(--sidebar-text)] hover:text-er-inverse"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
         </div>
 
-        {/* ── TELEMETRY HIGH-DENSITY HUD (5 STATS) ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Volume</span>
-            <span className="text-xl font-black text-slate-900 font-mono">
-              {formatCurrency(stats?.totalVolume || 0)}
-            </span>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Active In-Flight</span>
-            <span className="text-xl font-black text-blue-600 font-mono">
-              {stats?.activeCount || 0}
-            </span>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Active Runners</span>
-            <span className="text-xl font-black text-emerald-600 font-mono">
-              {stats?.totalRunners || 0}
-            </span>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Pending KYC</span>
-            <span className="text-xl font-black text-amber-600 font-mono">
-              {stats?.pendingApplications || 0}
-            </span>
-          </div>
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Platform Revenue</span>
-            <span className="text-xl font-black text-purple-600 font-mono">
-              {formatCurrency(stats?.totalRevenue || 0)}
-            </span>
-          </div>
-        </div>
-
-        {/* ── WORKSPACE TABS ── */}
-        <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          {[
-            { id: 'verification', label: 'Runner Verification Queue', count: applications.filter(a => a.status === 'pending').length },
-            { id: 'disputes', label: 'Dispute Adjudication', count: disputes.filter(d => d.status === 'open').length },
-            { id: 'errands', label: 'Campus Errands Monitor', count: errands.length },
-            { id: 'payouts', label: 'Treasury Payouts', count: payouts.length },
-            { id: 'financials', label: 'Financial Ledger Hub', count: 0 },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
+        <nav aria-label="Admin navigation" className="space-y-1.5">
+          {PRIMARY_NAV.map((item) => {
+            const active = activeSection === item.id;
             return (
               <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabId)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveSection(item.id);
+                  setMobileNavOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={[
+                  'w-full flex items-center justify-between min-h-[44px] px-4 rounded-[10px] text-[15px] font-medium transition-colors text-left',
+                  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-er-inverse hover:bg-[var(--sidebar-hover)]',
+                ].join(' ')}
               >
-                <span>{tab.label}</span>
-                {tab.count > 0 && (
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {tab.count}
-                  </span>
-                )}
+                <span>{item.label}</span>
               </button>
             );
           })}
-        </div>
 
-        {/* ── TAB 0: STUDENT VERIFICATION QUEUE ── */}
-        {activeTab === 'student_verification' && (
-          <div className="space-y-4 animate-fadeIn">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Student Verification Queue
-              </h2>
-            </div>
-            
-            {loadingUsers ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Loading students...
-              </div>
-            ) : users.filter(u => u.verification_status === 'pending').length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No pending student verifications.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {users.filter(u => u.verification_status === 'pending').map((u) => (
-                  <div key={u.id} className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm flex flex-col md:flex-row justify-between gap-6">
-                    <div className="space-y-2 flex-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="warning" className="text-[10px] uppercase font-bold">Pending Student</Badge>
-                        <span className="text-xs font-mono font-bold text-slate-900">Matric: {u.student_id}</span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-xs text-slate-500">{u.phone_number}</span>
-                      </div>
-                      <h3 className="text-lg font-black text-slate-900">{u.full_name}</h3>
-                      <p suppressHydrationWarning className="text-[10px] text-slate-400">Joined: {u.created_at ? new Date(u.created_at).toLocaleDateString() : 'N/A'}</p>
-                    </div>
-                    
-                    <div className="flex flex-col gap-2 min-w-[200px]">
-                      <input
-                        type="text"
-                        placeholder="Rejection Reason..."
-                        className="text-xs p-2 rounded-lg border border-slate-200"
-                        value={userActionNotes[u.id] || ''}
-                        onChange={e => setUserActionNotes(prev => ({...prev, [u.id]: e.target.value}))}
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          variant="danger"
-                          className="flex-1 text-xs"
-                          isLoading={processingId === u.id}
-                          onClick={() => handleUserAction(u.id, 'reject_student')}
-                        >
-                          Reject
-                        </Button>
-                        <Button
-                          variant="success"
-                          className="flex-1 text-xs"
-                          isLoading={processingId === u.id}
-                          onClick={() => handleUserAction(u.id, 'approve_student')}
-                        >
-                          Approve
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="pt-4 mt-4 border-t border-[var(--border-sidebar)] space-y-1">
+            {OPS_NAV.map((item) => {
+              const active = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className={[
+                    'w-full flex items-center justify-between min-h-[44px] px-4 rounded-[10px] text-[14px] font-medium transition-colors text-left',
+                    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
+                      : 'text-[var(--sidebar-text)] hover:text-er-inverse hover:bg-[var(--sidebar-hover)]',
+                  ].join(' ')}
+                >
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+
+      <Link
+        href="/dashboard/user"
+        className="block rounded-er-card bg-[var(--sidebar-card-bg)] border border-[var(--accent)]/60 p-4 hover:bg-[var(--sidebar-card-hover)] transition-colors"
+      >
+        <p className="text-[13px] text-[var(--sidebar-text)]">Student view</p>
+        <p className="text-[15px] font-bold text-er-inverse mt-0.5">Back to campus app</p>
+      </Link>
+    </div>
+  );
+
+  return (
+    <AdminGuard>
+      <div className="min-h-screen bg-er-bg text-er-text flex">
+        {/* Desktop Fixed Navy Sidebar (242px) */}
+        <aside className="hidden lg:block fixed inset-y-0 left-0 w-[242px] bg-[var(--sidebar-bg)] border-r border-[var(--border-sidebar)] z-[var(--z-sidebar)]">
+          {renderSidebarNav()}
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-[var(--z-modal)] lg:hidden flex">
+            <div
+              className="fixed inset-0 bg-[var(--backdrop)]"
+              onClick={() => setMobileNavOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative w-[264px] max-w-[82vw] bg-[var(--sidebar-bg)] border-r border-[var(--border-sidebar)] h-full shadow-[var(--shadow-modal)] z-10">
+              {renderSidebarNav()}
+            </aside>
           </div>
         )}
-        
-        {/* ── TAB 1.5: USER DIRECTORY ── */}
-        {activeTab === 'users' && (
-          <div className="space-y-4 animate-fadeIn">
-            <div className="flex flex-col sm:flex-row justify-between gap-4">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Platform Directory
-              </h2>
-              <div className="flex gap-2 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-64">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search name, email, matric..."
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+
+        {/* Main Content */}
+        <div className="flex-1 lg:pl-[242px] min-w-0 flex flex-col">
+          {/* Top Bar */}
+          <header
+            className={[
+              'sticky top-0 z-[var(--z-topbar)] bg-[var(--topbar-bg)] backdrop-blur-md border-b border-[var(--border)] transition-shadow',
+              scrolled ? 'shadow-[var(--shadow-topbar)]' : '',
+            ].join(' ')}
+          >
+            <div className="max-w-[1160px] mx-auto w-full px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  aria-label="Open navigation menu"
+                  onClick={() => setMobileNavOpen(true)}
+                  className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-er-control text-er-text hover:bg-er-surface-hover"
+                >
+                  <Menu className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <span className="text-sm font-medium text-er-muted truncate">
+                  UniUyo Campus · Admin
+                </span>
+              </div>
+
+              <ErButton
+                variant="secondary"
+                size="sm"
+                aria-pressed={isDark}
+                aria-label={isDark ? 'Switch to day mode' : 'Switch to night mode'}
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              >
+                {isDark ? 'Switch to Day' : 'Switch to Night'}
+              </ErButton>
+            </div>
+          </header>
+
+          {/* Main Container */}
+          <main className="flex-1 max-w-[1160px] mx-auto w-full px-4 sm:px-8 py-6 sm:py-8 space-y-6">
+            {/* ── OVERVIEW (PDF Page 9) ── */}
+            {activeSection === 'overview' && (
+              <>
+                <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                  Overview
+                </h1>
+
+                {/* 4 KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <ErCard variant="navy" padding="md">
+                    <p className="text-xs font-medium text-er-navy-muted">Held in escrow</p>
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-inverse mt-2">
+                      {loadingStats ? '—' : formatCurrency(heldInEscrow)}
+                    </p>
+                  </ErCard>
+
+                  <ErCard padding="md">
+                    <p className="text-xs font-medium text-er-muted">Active errands</p>
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                      {loadingStats ? '—' : (stats?.activeCount ?? 0)}
+                    </p>
+                  </ErCard>
+
+                  <ErCard padding="md">
+                    <p className="text-xs font-medium text-er-muted">Pending verifications</p>
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                      {loadingStats ? '—' : (stats?.pendingApplications ?? pendingApps.length)}
+                    </p>
+                  </ErCard>
+
+                  <ErCard padding="md">
+                    <p className="text-xs font-medium text-er-muted">Open reports</p>
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                      {loadingDisputes ? '—' : openDisputes.length}
+                    </p>
+                  </ErCard>
+                </div>
+
+                {/* Runner verification queue */}
+                <ErCard padding="lg" className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-lg font-bold text-er-text">Runner verification queue</h2>
+                    {pendingApps.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection('verifications')}
+                        className="text-sm font-semibold text-er-green-text hover:underline"
+                      >
+                        View all
+                      </button>
+                    )}
+                  </div>
+
+                  {loadingApps ? (
+                    <p className="text-sm text-er-muted py-4">Loading verification queue…</p>
+                  ) : pendingApps.length === 0 ? (
+                    <p className="text-sm text-er-muted py-4">
+                      No pending runner verifications right now.
+                    </p>
+                  ) : (
+                    <div>
+                      {pendingApps.slice(0, 5).map((app) => (
+                        <div
+                          key={app.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="text-[15px] font-bold text-er-text">
+                              {app.profiles?.full_name || 'Student Applicant'}
+                            </p>
+                            <p className="text-xs text-er-muted">
+                              {app.reg_number} · ID and selfie received
+                              {app.document_proof_url && (
+                                <>
+                                  {' · '}
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedDocUrl(app.document_proof_url)}
+                                    className="font-semibold text-er-green-text hover:underline"
+                                  >
+                                    Inspect ID
+                                  </button>
+                                </>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <ErButton
+                              variant="primary"
+                              size="sm"
+                              isLoading={processingId === app.id}
+                              onClick={() => handleReview(app, 'approve')}
+                            >
+                              Approve
+                            </ErButton>
+                            <ErButton
+                              variant="danger-outline"
+                              size="sm"
+                              isLoading={processingId === app.id}
+                              onClick={() => handleReview(app, 'reject')}
+                            >
+                              Reject
+                            </ErButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ErCard>
+
+                {/* Recent errands */}
+                <ErCard padding="lg" className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-lg font-bold text-er-text">Recent errands</h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('errands')}
+                      className="text-sm font-semibold text-er-green-text hover:underline"
+                    >
+                      View all
+                    </button>
+                  </div>
+
+                  {loadingErrands ? (
+                    <p className="text-sm text-er-muted py-4">Loading recent errands…</p>
+                  ) : errands.length === 0 ? (
+                    <p className="text-sm text-er-muted py-4">No errands recorded yet.</p>
+                  ) : (
+                    <div>
+                      {errands.slice(0, 5).map((e) => {
+                        const totalHeld = Number(e.total_fee || 0) + Number(e.item_budget || 0);
+                        const subtitleParts = [
+                          formatErrandCode(e.id),
+                          e.requester?.full_name || `${e.pickup_location} to ${e.delivery_location}`,
+                          e.runner?.full_name ? `Runner: ${e.runner.full_name}` : null,
+                        ].filter(Boolean);
+                        return (
+                          <div
+                            key={e.id}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-[15px] font-bold text-er-text truncate">{e.title}</p>
+                              <p className="text-xs text-er-muted truncate">
+                                {subtitleParts.join(' · ')}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-4 shrink-0">
+                              <ErBadge status={mapErrandStatusToBadge(e.status)} />
+                              <span className="font-mono text-[15px] font-bold text-er-text min-w-[72px] text-right">
+                                {formatCurrency(totalHeld)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ErCard>
+
+                {/* Reported issues */}
+                <ErCard padding="lg" className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-lg font-bold text-er-text">Reported issues</h2>
+                    {disputes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection('reports')}
+                        className="text-sm font-semibold text-er-green-text hover:underline"
+                      >
+                        View all
+                      </button>
+                    )}
+                  </div>
+
+                  {loadingDisputes ? (
+                    <p className="text-sm text-er-muted py-4">Loading reported issues…</p>
+                  ) : openDisputes.length === 0 ? (
+                    <p className="text-sm text-er-muted py-4">
+                      No open reports. All campus escrows are operating normally.
+                    </p>
+                  ) : (
+                    <div>
+                      {openDisputes.slice(0, 5).map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="text-[15px] font-bold text-er-text">{d.reason}</p>
+                            <p className="text-xs text-er-muted">
+                              {formatErrandCode(d.errand_id)} · raised by {d.initiator?.full_name || 'requester'}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <ErBadge status="pending" label="Open" />
+                            <ErButton
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setResolveTarget(d)}
+                            >
+                              Mark resolved
+                            </ErButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ErCard>
+              </>
+            )}
+
+            {/* ── VERIFICATIONS VIEW ── */}
+            {activeSection === 'verifications' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                    Verifications
+                  </h1>
+                  <ErFilterTabs
+                    ariaLabel="Filter runner applications"
+                    value={appStatusFilter}
+                    onChange={(v) => setAppStatusFilter(v)}
+                    options={[
+                      { value: 'pending', label: 'Pending' },
+                      { value: 'approved', label: 'Approved' },
+                      { value: 'denied', label: 'Rejected' },
+                      { value: 'all', label: 'All' },
+                    ]}
+                  />
+                </div>
+
+                <ErCard padding="lg">
+                  {loadingApps ? (
+                    <p className="text-sm text-er-muted py-6">Loading runner applications…</p>
+                  ) : applications.length === 0 ? (
+                    <p className="text-sm text-er-muted py-6">
+                      No runner applications in this category.
+                    </p>
+                  ) : (
+                    <div>
+                      {applications.map((app) => (
+                        <div
+                          key={app.id}
+                          className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-[15px] font-bold text-er-text">
+                                {app.profiles?.full_name || 'Student Applicant'}
+                              </p>
+                              <ErBadge
+                                status={
+                                  app.status === 'approved'
+                                    ? 'in_progress'
+                                    : app.status === 'pending'
+                                    ? 'pending'
+                                    : 'cancelled'
+                                }
+                                label={
+                                  app.status === 'approved'
+                                    ? 'Approved'
+                                    : app.status === 'pending'
+                                    ? 'Pending'
+                                    : 'Rejected'
+                                }
+                              />
+                            </div>
+                            <p className="text-xs text-er-muted">
+                              {app.reg_number} · {app.profiles?.phone_number || 'No phone'} · Transport:{' '}
+                              {app.transport_method || 'On foot'}
+                            </p>
+                            {app.document_proof_url && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedDocUrl(app.document_proof_url)}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-er-green-text hover:underline pt-1"
+                              >
+                                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                Inspect ID card document
+                              </button>
+                            )}
+                          </div>
+
+                          {app.status === 'pending' && (
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <ErButton
+                                variant="primary"
+                                size="sm"
+                                isLoading={processingId === app.id}
+                                onClick={() => handleReview(app, 'approve')}
+                              >
+                                Approve
+                              </ErButton>
+                              <ErButton
+                                variant="danger-outline"
+                                size="sm"
+                                isLoading={processingId === app.id}
+                                onClick={() => handleReview(app, 'reject')}
+                              >
+                                Reject
+                              </ErButton>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ErCard>
+              </div>
+            )}
+
+            {/* ── ERRANDS VIEW ── */}
+            {activeSection === 'errands' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                    Errands
+                  </h1>
+                  <ErFilterTabs
+                    ariaLabel="Filter platform errands"
+                    value={errandStatusFilter}
+                    onChange={(v) => setErrandStatusFilter(v)}
+                    options={[
+                      { value: 'all', label: 'All' },
+                      { value: 'unassigned', label: 'Unassigned' },
+                      { value: 'in_progress', label: 'In progress' },
+                      { value: 'completed', label: 'Completed' },
+                      { value: 'cancelled', label: 'Cancelled' },
+                    ]}
+                  />
+                </div>
+
+                <ErCard padding="lg">
+                  {loadingErrands ? (
+                    <p className="text-sm text-er-muted py-6">Loading errands…</p>
+                  ) : errands.length === 0 ? (
+                    <p className="text-sm text-er-muted py-6">No errands found for this filter.</p>
+                  ) : (
+                    <div>
+                      {errands.map((e) => {
+                        const totalHeld = Number(e.total_fee || 0) + Number(e.item_budget || 0);
+                        return (
+                          <div
+                            key={e.id}
+                            className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                          >
+                            <div className="space-y-0.5 min-w-0">
+                              <p className="text-[15px] font-bold text-er-text">{e.title}</p>
+                              <p className="text-xs text-er-muted">
+                                {formatErrandCode(e.id)} · {e.pickup_location} to {e.delivery_location}
+                                {e.runner?.full_name ? ` · Runner: ${e.runner.full_name}` : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 shrink-0">
+                              <ErBadge status={mapErrandStatusToBadge(e.status)} />
+                              <span className="font-mono text-[15px] font-bold text-er-text min-w-[72px] text-right">
+                                {formatCurrency(totalHeld)}
+                              </span>
+                              {e.status !== 'completed' && e.status !== 'cancelled' && (
+                                <ErButton
+                                  variant="danger-outline"
+                                  size="sm"
+                                  onClick={() => handleErrandAction(e.id, 'cancel')}
+                                >
+                                  Force Cancel
+                                </ErButton>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ErCard>
+              </div>
+            )}
+
+            {/* ── REPORTS VIEW ── */}
+            {activeSection === 'reports' && (
+              <div className="space-y-6">
+                <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                  Reports
+                </h1>
+
+                <ErCard padding="lg">
+                  {loadingDisputes ? (
+                    <p className="text-sm text-er-muted py-6">Loading reported issues…</p>
+                  ) : disputes.length === 0 ? (
+                    <p className="text-sm text-er-muted py-6">No reports filed yet.</p>
+                  ) : (
+                    <div>
+                      {disputes.map((d) => {
+                        const isOpen = d.status === 'open' || d.status === 'under_review';
+                        return (
+                          <div
+                            key={d.id}
+                            className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <p className="text-[15px] font-bold text-er-text">{d.reason}</p>
+                              <p className="text-xs text-er-muted">
+                                {formatErrandCode(d.errand_id)} · raised by {d.initiator?.full_name || 'requester'}
+                                {d.errand?.total_fee ? ` · Escrow: ${formatCurrency(d.errand.total_fee)}` : ''}
+                              </p>
+                              {d.description && (
+                                <p className="text-sm text-er-muted pt-1">{d.description}</p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-3 shrink-0">
+                              <ErBadge
+                                status={isOpen ? 'pending' : 'completed'}
+                                label={isOpen ? 'Open' : 'Resolved'}
+                              />
+                              {isOpen && (
+                                <ErButton
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => setResolveTarget(d)}
+                                >
+                                  Mark resolved
+                                </ErButton>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ErCard>
+              </div>
+            )}
+
+            {/* ── TREASURY PAYOUTS VIEW ── */}
+            {activeSection === 'payouts' && (
+              <div className="space-y-6">
+                <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                  Treasury Payouts
+                </h1>
+
+                <ErCard padding="lg">
+                  {loadingPayouts ? (
+                    <p className="text-sm text-er-muted py-6">Loading pending payouts…</p>
+                  ) : payouts.length === 0 ? (
+                    <p className="text-sm text-er-muted py-6">No pending runner payout requests.</p>
+                  ) : (
+                    <div>
+                      {payouts.map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="text-[15px] font-bold text-er-text">
+                              {p.profiles?.full_name || 'Runner'}
+                            </p>
+                            <p className="text-xs text-er-muted">
+                              {p.profiles?.bank_name || 'Bank N/A'} · Acc: {p.profiles?.account_number || 'N/A'}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-4 shrink-0">
+                            <span className="font-mono text-lg font-bold text-er-green-text">
+                              {formatCurrency(p.amount)}
+                            </span>
+                            <ErButton
+                              variant="primary"
+                              size="sm"
+                              isLoading={processingPayoutId === p.id}
+                              onClick={() => handleProcessPayout(p.id)}
+                            >
+                              Process Transfer
+                            </ErButton>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ErCard>
+              </div>
+            )}
+
+            {/* ── FINANCIAL LEDGER HUB ── */}
+            {activeSection === 'ledger' && (
+              <div className="space-y-6">
+                <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                  Financial Ledger
+                </h1>
+                <FinancialLedgerHub />
+              </div>
+            )}
+
+            {/* ── USERS DIRECTORY ── */}
+            {activeSection === 'users' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+                    Users Directory
+                  </h1>
+                  <ErFilterTabs
+                    ariaLabel="Filter users by role"
+                    value={userRoleFilter}
+                    onChange={(v) => setUserRoleFilter(v)}
+                    options={[
+                      { value: 'all', label: 'All' },
+                      { value: 'student', label: 'Students' },
+                      { value: 'runner', label: 'Runners' },
+                      { value: 'suspended', label: 'Suspended' },
+                    ]}
+                  />
+                </div>
+
+                <div className="max-w-md">
+                  <label htmlFor="admin-user-search" className="sr-only">
+                    Search name, email, or matric
+                  </label>
+                  <ErInput
+                    id="admin-user-search"
                     value={userSearchQuery}
                     onChange={(e) => setUserSearchQuery(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && fetchUsers()}
+                    placeholder="Search name, email, or matric…"
                   />
                 </div>
-                <div className="flex gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
-                  {(['all', 'student', 'runner', 'suspended'] as const).map((rl) => (
-                    <button
-                      key={rl}
-                      onClick={() => { setUserRoleFilter(rl); setTimeout(() => fetchUsers(), 50); }}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-all ${
-                        userRoleFilter === rl ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-                      }`}
-                    >
-                      {rl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            
-            {loadingUsers ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Loading users...
-              </div>
-            ) : users.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No users found.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {users.map((u) => (
-                  <div key={u.id} className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={u.account_status === 'suspended' ? 'danger' : u.role === 'runner' ? 'success' : 'info'} className="text-[10px] uppercase font-bold">
-    {u.account_status === 'suspended' ? 'suspended' : u.role}
-  </Badge>
-                        <Badge variant={u.verification_status === 'verified' ? 'success' : 'warning'} className="text-[10px] uppercase font-bold">
-                          {u.verification_status}
-                        </Badge>
-                        <span className="text-[10px] text-slate-400 hidden sm:inline">{u.email}</span>
-                      </div>
-                      <h3 className="font-bold text-sm text-slate-900 truncate">
-                        {u.full_name} <span className="text-slate-400 font-mono ml-2">{u.student_id}</span>
-                      </h3>
-                    </div>
-                    
-                    <div className="flex items-center gap-3 shrink-0">
-                      {u.wallets && u.wallets[0] && (
-                        <div className="text-right hidden md:block mr-4">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase">Balance</p>
-                          <p className="text-xs font-black font-mono text-slate-900">{formatCurrency(u.wallets[0].balance)}</p>
-                        </div>
-                      )}
-                      
-                      {u.account_status !== 'suspended' && u.role !== 'admin' ? (
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder="Suspension reason..."
-                            className="text-[10px] p-1.5 rounded border border-slate-200 w-32 hidden sm:block"
-                            value={userActionNotes[u.id] || ''}
-                            onChange={e => setUserActionNotes(prev => ({...prev, [u.id]: e.target.value}))}
-                          />
-                          <Button size="sm" variant="danger" className="text-[10px] h-8" onClick={() => handleUserAction(u.id, 'suspend_user')} isLoading={processingId === u.id}>
-                            Suspend
-                          </Button>
-                        </div>
-                      ) : u.account_status === 'suspended' ? (
-                        <Button size="sm" variant="success" className="text-[10px] h-8" onClick={() => handleUserAction(u.id, 'reactivate_user')} isLoading={processingId === u.id}>
-                          Reactivate
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
-        {/* ── TAB 1: RUNNER VERIFICATION QUEUE ── */}
-        {activeTab === 'verification' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                KYC Verification Requests
-              </h2>
-              <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
-                {(['pending', 'approved', 'denied', 'all'] as const).map((st) => (
-                  <button
-                    key={st}
-                    onClick={() => setAppStatusFilter(st)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize transition-all ${
-                      appStatusFilter === st ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {loadingApps ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Loading applicant queue…
-              </div>
-            ) : applications.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No runner applications matching "{appStatusFilter}".
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {applications.map((app) => (
-                  <div
-                    key={app.id}
-                    className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6"
-                  >
-                    <div className="space-y-2 flex-1">
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={app.status === 'approved' ? 'success' : app.status === 'pending' ? 'warning' : 'danger'}
-                          className="text-[10px] uppercase font-bold"
-                        >
-                          {app.status}
-                        </Badge>
-                        <span className="text-xs font-mono font-bold text-slate-900">
-                          Matric: {app.reg_number}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-xs text-slate-500 capitalize">
-                          Transport: {app.transport_method || 'On Foot'}
-                        </span>
-                      </div>
-
-                      <h3 className="text-base font-bold text-slate-900">
-                        {app.profiles?.full_name || 'Applicant'}
-                      </h3>
-                      <p suppressHydrationWarning className="text-xs text-slate-500">
-                        Phone: {app.profiles?.phone_number || 'N/A'} • Submitted {app.created_at ? new Date(app.created_at).toLocaleDateString() : 'N/A'}
-                      </p>
-
-                      {app.document_proof_url && (
-                        <div className="pt-2">
-                          <button
-                            onClick={() => setSelectedDocUrl(app.document_proof_url)}
-                            className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
-                          >
-                            <Eye className="w-3.5 h-3.5" /> Inspect ID Card Document
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {app.status === 'pending' && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          variant="primary"
-                          size="md"
-                          isLoading={processingId === app.id}
-                          onClick={() => handleReview(app, 'approve')}
-                          className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 className="w-4 h-4 mr-1" /> Approve Runner
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="md"
-                          isLoading={processingId === app.id}
-                          onClick={() => handleReview(app, 'reject')}
-                          className="font-bold text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
-                        >
-                          <XCircle className="w-4 h-4 mr-1" /> Deny
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 2: DISPUTES ADJUDICATION ── */}
-        {activeTab === 'disputes' && (
-          <div className="space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              Open Campus Escrow Disputes
-            </h2>
-
-            {loadingDisputes ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Loading dispute queue…
-              </div>
-            ) : disputes.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No disputes filed at this time. All campus escrows operating normally.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {disputes.map((d) => (
-                  <div
-                    key={d.id}
-                    className="bg-white rounded-3xl border-2 border-amber-300 p-6 shadow-sm space-y-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="warning" className="text-[10px] uppercase font-bold">
-                          {d.status}
-                        </Badge>
-                        <span className="text-xs font-bold text-slate-900">
-                          Dispute on Task: {d.errand?.title || d.errand_id}
-                        </span>
-                      </div>
-                      <span className="font-mono text-base font-black text-emerald-600">
-                        {formatCurrency(d.errand?.total_fee || 0)} In Escrow
-                      </span>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-1 text-xs">
-                      <p className="font-bold text-amber-900">Issue: {d.reason}</p>
-                      <p className="text-slate-700 leading-relaxed">{d.description}</p>
-                    </div>
-
-                    {/* Resolution Controls */}
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleResolveDispute(d, 'refund')}
-                        className="text-xs font-bold text-blue-600 border-blue-200"
-                      >
-                        Refund Customer (100%)
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => handleResolveDispute(d, 'payout_runner')}
-                        className="text-xs font-bold bg-emerald-600 hover:bg-emerald-700"
-                      >
-                        Release Payout to Runner
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 3: ERRANDS MONITOR ── */}
-        {activeTab === 'errands' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                Live Platform Errands
-              </h2>
-              <select
-                value={errandStatusFilter}
-                onChange={(e) => setErrandStatusFilter(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-slate-300 text-xs font-bold"
-              >
-                <option value="all">All States</option>
-                <option value="unassigned">Unassigned</option>
-                <option value="assigned">Assigned</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
-
-            {loadingErrands ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Querying platform tasks…
-              </div>
-            ) : errands.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No errands found.
-              </div>
-            ) : (
-              <div className="bg-white rounded-3xl border border-slate-200 divide-y divide-slate-100 overflow-hidden shadow-sm">
-                {errands.map((e) => (
-                  <div key={e.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="default" className="text-[9px] uppercase font-bold">
-                          {e.status}
-                        </Badge>
-                        <span className="font-bold text-slate-900 text-sm">{e.title}</span>
-                      </div>
-                      <p className="text-slate-400 text-[11px]">
-                        📍 {e.pickup_location} → 📦 {e.delivery_location}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="font-mono font-bold text-slate-900 text-sm">
-                        {formatCurrency(e.total_fee)}
-                      </span>
-                      {e.status !== 'completed' && e.status !== 'cancelled' && (
-                        <Button
-                          size="xs"
-                          variant="danger"
-                          onClick={() => handleErrandAction(e.id, 'cancel')}
-                          className="font-bold text-[10px]"
-                        >
-                          Force Cancel
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 4: TREASURY PAYOUTS ── */}
-        {activeTab === 'payouts' && (
-          <div className="space-y-4">
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              Pending Runner Bank Payouts
-            </h2>
-
-            {loadingPayouts ? (
-              <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-                Loading pending payouts…
-              </div>
-            ) : payouts.length === 0 ? (
-              <div className="bg-white rounded-3xl p-12 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                No pending runner payout requests.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {payouts.map((p) => (
-                  <div
-                    key={p.id}
-                    className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs"
-                  >
+                <ErCard padding="lg">
+                  {loadingUsers ? (
+                    <p className="text-sm text-er-muted py-6">Loading users…</p>
+                  ) : users.length === 0 ? (
+                    <p className="text-sm text-er-muted py-6">No users found.</p>
+                  ) : (
                     <div>
-                      <span className="font-bold text-slate-900 text-sm block">
-                        {p.profiles?.full_name || 'Runner'}
-                      </span>
-                      <p className="text-slate-400 mt-0.5">
-                        Bank: {p.profiles?.bank_name || 'N/A'} • Acc: {p.profiles?.account_number || 'N/A'}
-                      </p>
-                    </div>
+                      {users.map((u) => {
+                        const isSuspended = u.account_status === 'suspended' || u.role === 'suspended';
+                        return (
+                          <div
+                            key={u.id}
+                            className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-[15px] font-bold text-er-text">{u.full_name}</p>
+                                <ErBadge
+                                  status={isSuspended ? 'cancelled' : u.role === 'runner' ? 'in_progress' : 'neutral'}
+                                  label={isSuspended ? 'Suspended' : u.role}
+                                />
+                              </div>
+                              <p className="text-xs text-er-muted">
+                                {u.student_id || 'No matric'} · {u.email}
+                              </p>
+                            </div>
 
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="font-mono text-xl font-black text-emerald-600">
-                        {formatCurrency(p.amount)}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        isLoading={processingPayoutId === p.id}
-                        onClick={() => handleProcessPayout(p.id)}
-                        className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700"
-                      >
-                        Process Transfer
-                      </Button>
+                            <div className="flex flex-wrap items-center gap-3 shrink-0">
+                              {u.wallets?.[0] && (
+                                <span className="font-mono text-sm font-bold text-er-text">
+                                  {formatCurrency(u.wallets[0].balance)}
+                                </span>
+                              )}
+                              {!isSuspended && u.role !== 'admin' ? (
+                                <div className="flex items-center gap-2">
+                                  <ErInput
+                                    aria-label={`Suspension reason for ${u.full_name}`}
+                                    placeholder="Reason…"
+                                    value={userActionNotes[u.id] || ''}
+                                    onChange={(e) =>
+                                      setUserActionNotes((prev) => ({ ...prev, [u.id]: e.target.value }))
+                                    }
+                                    className="w-36 !min-h-[40px] text-xs"
+                                  />
+                                  <ErButton
+                                    variant="danger-outline"
+                                    size="sm"
+                                    isLoading={processingId === u.id}
+                                    onClick={() => handleUserAction(u.id, 'suspend_user')}
+                                  >
+                                    Suspend
+                                  </ErButton>
+                                </div>
+                              ) : isSuspended ? (
+                                <ErButton
+                                  variant="primary"
+                                  size="sm"
+                                  isLoading={processingId === u.id}
+                                  onClick={() => handleUserAction(u.id, 'reactivate_user')}
+                                >
+                                  Reactivate
+                                </ErButton>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
-                ))}
+                  )}
+                </ErCard>
               </div>
             )}
-          </div>
-        )}
+          </main>
+        </div>
 
-        {/* Document Preview Modal */}
-        {selectedDocUrl && (
-          <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4">
-              <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-                <h3 className="font-bold text-sm text-slate-900">Student ID Proof</h3>
-                <button onClick={() => setSelectedDocUrl(null)} className="font-bold text-slate-400">✕</button>
+        {/* Resolve Report Modal */}
+        <ErModal
+          open={Boolean(resolveTarget)}
+          title="Resolve reported issue"
+          subtitle={
+            resolveTarget
+              ? `${resolveTarget.reason} · ${formatErrandCode(resolveTarget.errand_id)}`
+              : undefined
+          }
+          onClose={() => setResolveTarget(null)}
+        >
+          {resolveTarget && (
+            <div className="space-y-4">
+              {resolveTarget.description && (
+                <p className="text-sm text-er-muted leading-relaxed">{resolveTarget.description}</p>
+              )}
+              <div>
+                <label htmlFor="resolve-admin-notes" className="block text-xs font-semibold text-er-text mb-1.5">
+                  Admin notes (optional)
+                </label>
+                <ErInput
+                  id="resolve-admin-notes"
+                  value={disputeNotes[resolveTarget.id] || ''}
+                  onChange={(e) =>
+                    setDisputeNotes((prev) => ({ ...prev, [resolveTarget.id]: e.target.value }))
+                  }
+                  placeholder="Add resolution note…"
+                />
               </div>
-              <img src={selectedDocUrl} alt="Document proof" className="max-h-[70vh] mx-auto rounded-xl object-contain" />
+              <div className="flex flex-col gap-2.5 pt-2">
+                <ErButton
+                  variant="primary"
+                  fullWidth
+                  isLoading={resolvingDispute}
+                  onClick={() => handleResolveDispute(resolveTarget, 'payout_runner')}
+                >
+                  Release Payout to Runner
+                </ErButton>
+                <ErButton
+                  variant="secondary"
+                  fullWidth
+                  isLoading={resolvingDispute}
+                  onClick={() => handleResolveDispute(resolveTarget, 'refund')}
+                >
+                  Refund Requester (100%)
+                </ErButton>
+                <ErButton
+                  variant="ghost"
+                  fullWidth
+                  isLoading={resolvingDispute}
+                  onClick={() => handleResolveDispute(resolveTarget, 'no_action')}
+                >
+                  Mark Resolved (No Escrow Change)
+                </ErButton>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </ErModal>
 
-        {/* ?? TAB 5: FINANCIAL LEDGER HUB ?? */}
-        {activeTab === 'financials' && <FinancialLedgerHub />}
-
-
+        {/* Student ID Document Preview Modal */}
+        <ErModal
+          open={Boolean(selectedDocUrl)}
+          title="Student ID Proof"
+          onClose={() => setSelectedDocUrl(null)}
+        >
+          {selectedDocUrl && (
+            <img
+              src={selectedDocUrl}
+              alt="Student ID verification document"
+              className="max-h-[65vh] mx-auto rounded-er-control object-contain er-media-surface"
+            />
+          )}
+        </ErModal>
       </div>
     </AdminGuard>
   );

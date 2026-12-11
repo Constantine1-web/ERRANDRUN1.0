@@ -22,7 +22,7 @@ export function ErStepper({ steps, currentStep, className = '' }: ErStepperProps
             <div
               className={[
                 'h-[3px] w-full rounded-full transition-colors',
-                isDone ? 'bg-er-green' : isCurrent ? 'bg-er-navy' : 'bg-er-border',
+                isDone ? 'bg-er-green' : isCurrent ? 'bg-[var(--text)]' : 'bg-er-border',
               ].join(' ')}
             />
             <p

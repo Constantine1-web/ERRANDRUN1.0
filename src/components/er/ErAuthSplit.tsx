@@ -21,7 +21,7 @@ export function ErAuthSplit({
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-er-bg">
       {/* Left Navy Brand Panel */}
-      <aside className="bg-er-navy text-er-inverse p-8 sm:p-12 lg:p-14 flex flex-col justify-between gap-10">
+      <aside className="bg-[var(--sidebar-bg)] text-er-inverse border-b lg:border-b-0 lg:border-r border-[var(--border-sidebar)] p-8 sm:p-12 lg:p-14 flex flex-col justify-between gap-10">
         <Link href="/" className="inline-flex items-center w-fit">
           <Wordmark spaced={false} />
         </Link>
@@ -37,10 +37,10 @@ export function ErAuthSplit({
         <p className="text-sm text-er-navy-subtle">{footerCaption}</p>
       </aside>
 
-      {/* Right Light Form Panel */}
+      {/* Right Form Panel */}
       <main className="relative flex items-center justify-center p-6 sm:p-12 bg-er-bg">
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-          <ThemeToggle variant="icon" />
+          <ThemeToggle variant="segmented" />
         </div>
         <div className="w-full max-w-[440px]">{children}</div>
       </main>
