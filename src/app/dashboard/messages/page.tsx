@@ -208,7 +208,7 @@ export default function MessagesPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Conversation List */}
-          <ErCard padding="sm" className="lg:col-span-4 space-y-1">
+          <ErCard padding="sm" className="lg:col-span-4 space-y-1 min-w-0">
             {threads.length === 0 ? (
               <div className="p-6 text-center space-y-3">
                 <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
@@ -250,7 +250,7 @@ export default function MessagesPage() {
           </ErCard>
 
           {/* Active Chat Thread */}
-          <ErCard padding="lg" className="lg:col-span-8 flex flex-col min-h-[420px]">
+          <ErCard padding="lg" className="lg:col-span-8 flex flex-col min-h-[380px] sm:min-h-[420px] min-w-0">
             {activeThread ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-er-divider">
@@ -307,7 +307,7 @@ export default function MessagesPage() {
                   <div ref={bottomRef} />
                 </div>
 
-                <form onSubmit={handleSend} className="flex items-center gap-2.5 pt-4 border-t border-er-divider">
+                <form onSubmit={handleSend} className="flex items-center gap-2 pt-4 border-t border-er-divider min-w-0">
                   <label htmlFor="chat-message-input" className="sr-only">
                     Write a message
                   </label>
@@ -317,12 +317,14 @@ export default function MessagesPage() {
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Write a message..."
                     maxLength={1000}
+                    className="min-w-0"
                   />
                   <ErButton
                     type="submit"
                     variant="primary"
                     disabled={!draft.trim() || sending}
                     aria-label="Send message"
+                    className="shrink-0"
                   >
                     <Send className="w-4 h-4" aria-hidden="true" />
                     Send

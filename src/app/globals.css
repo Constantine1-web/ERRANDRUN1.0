@@ -36,7 +36,6 @@
     background-color: var(--page-bg);
     color: var(--text);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    overflow-x: hidden;
   }
 
   h1, h2, h3 {
@@ -63,7 +62,6 @@
   }
 
   * {
-    min-width: 0;
     box-sizing: border-box;
   }
 
@@ -74,6 +72,7 @@
 
   .font-mono {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: 'zero' 0;
   }
 
   ::selection {

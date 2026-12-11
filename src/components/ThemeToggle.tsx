@@ -29,7 +29,7 @@ export function ThemeToggle({ variant = 'segmented', className = '' }: ThemeTogg
       <div
         role="group"
         aria-label="Appearance theme"
-        className={`inline-flex items-center rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-1 gap-1 ${className}`}
+        className={`inline-flex flex-wrap items-center rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-1 gap-1 ${className}`}
       >
         {options.map((opt) => {
           const isActive = activeChoice === opt.value;
@@ -40,7 +40,7 @@ export function ThemeToggle({ variant = 'segmented', className = '' }: ThemeTogg
               aria-pressed={isActive}
               onClick={() => setTheme(opt.value)}
               className={[
-                'min-h-[40px] px-4 rounded-er-badge text-sm font-semibold transition-colors',
+                'min-h-[44px] px-4 rounded-er-badge text-sm font-semibold whitespace-nowrap shrink-0 transition-colors',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
                 isActive
                   ? 'bg-[var(--accent)] text-[var(--accent-text)]'
@@ -63,7 +63,7 @@ export function ThemeToggle({ variant = 'segmented', className = '' }: ThemeTogg
       <div
         role="group"
         aria-label="Day or Night mode"
-        className={`inline-flex items-center rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5 ${className}`}
+        className={`inline-flex items-center shrink-0 rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5 ${className}`}
       >
         <button
           type="button"
@@ -71,7 +71,7 @@ export function ThemeToggle({ variant = 'segmented', className = '' }: ThemeTogg
           aria-pressed={!isDark}
           aria-label="Switch to day mode"
           className={[
-            'min-h-[36px] px-3 rounded-er-badge text-xs font-semibold transition-colors',
+            'min-h-[40px] md:min-h-[36px] min-w-[52px] px-3.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 transition-colors',
             !isDark
               ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
               : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
@@ -85,7 +85,7 @@ export function ThemeToggle({ variant = 'segmented', className = '' }: ThemeTogg
           aria-pressed={isDark}
           aria-label="Switch to night mode"
           className={[
-            'min-h-[36px] px-3 rounded-er-badge text-xs font-semibold transition-colors',
+            'min-h-[40px] md:min-h-[36px] min-w-[56px] px-3.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 transition-colors',
             isDark
               ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
               : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',

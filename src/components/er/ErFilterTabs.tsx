@@ -34,7 +34,7 @@ export function ErFilterTabs<T extends string = string>({
             aria-selected={isActive}
             onClick={() => onChange(opt.value)}
             className={[
-              'min-h-[44px] px-4 rounded-er-control text-sm font-semibold transition-colors',
+              'min-h-[44px] px-4 rounded-er-control text-sm font-semibold whitespace-nowrap shrink-0 transition-colors',
               'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
               isActive
                 ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] border border-[var(--seg-active-bg)] shadow-[var(--shadow-card)]'

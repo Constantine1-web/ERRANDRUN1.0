@@ -34,22 +34,24 @@ export function ErListRow({
   extraMeta,
 }: ErListRowProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-5 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 py-4 sm:py-5 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0">
       <div className="min-w-0 space-y-1">
-        <p className="text-[16px] font-bold text-er-text truncate">{title}</p>
-        <p className="text-[13.5px] text-er-muted">{subtitle}</p>
+        <p className="text-[16px] font-bold text-er-text break-words">{title}</p>
+        <p className="text-[13.5px] text-er-muted break-words">{subtitle}</p>
         {extraMeta && <div className="pt-1">{extraMeta}</div>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 sm:gap-5 shrink-0">
-        {badgeStatus && <ErBadge status={badgeStatus} label={badgeLabel} />}
-        {amount && (
-          <span className={`font-mono font-bold text-[15px] ${AMOUNT_TONES[amountTone]}`}>
-            {amount}
-          </span>
-        )}
+      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {badgeStatus && <ErBadge status={badgeStatus} label={badgeLabel} />}
+          {amount && (
+            <span className={`font-mono font-bold text-[15px] whitespace-nowrap ${AMOUNT_TONES[amountTone]}`}>
+              {amount}
+            </span>
+          )}
+        </div>
         {onAction && (
-          <ErButton variant={actionVariant} size="sm" onClick={onAction}>
+          <ErButton variant={actionVariant} size="sm" onClick={onAction} className="shrink-0">
             {actionLabel}
           </ErButton>
         )}

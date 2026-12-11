@@ -306,8 +306,8 @@ function WalletContent() {
                     className="flex items-center justify-between gap-4 py-4 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
                   >
                     <div className="min-w-0">
-                      <p className="text-[15px] font-bold text-er-text">{meta.title}</p>
-                      <p className="text-xs text-er-muted mt-0.5">
+                      <p className="text-[15px] font-bold text-er-text break-words">{meta.title}</p>
+                      <p className="text-xs text-er-muted mt-0.5 break-words">
                         {formatShortRef(op)} · {formatDay(op.created_at)}
                       </p>
                     </div>
@@ -402,7 +402,7 @@ function WalletContent() {
         onClose={() => setIsAddFundsOpen(false)}
       >
         <form onSubmit={handleTopUp} className="space-y-4">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[1000, 2000, 5000, 10000].map((amt) => (
               <ErButton
                 key={amt}

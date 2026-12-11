@@ -48,7 +48,7 @@ export default function LoginPage() {
       toast.success('Signed in successfully');
       window.location.href = '/dashboard/user';
     } catch (err: any) {
-      toast.error(err?.message || 'Sign in failed');
+      toast.error(err?.message || 'Sign in failed', { id: 'login-error' });
       setLoading(false);
     }
   };

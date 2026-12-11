@@ -61,6 +61,7 @@
 
   /* Layout & Radii */
   --er-sidebar-width: 242px;
+  --er-bottom-nav-height: 76px;
   --er-radius-card: 14px;
   --er-radius-control: 10px;
   --er-radius-badge: 8px;

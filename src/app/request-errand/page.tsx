@@ -1,100 +1,94 @@
 import Link from 'next/link';
-import { Compass, ArrowRight, ShieldCheck, Utensils, Printer, Users, Package } from 'lucide-react';
-import { RunnerLogo } from '@/components/RunnerLogo';
+import { ArrowRight, Package, Printer, Users, Utensils } from 'lucide-react';
+import { ErButton, ErCard, Wordmark } from '@/components/er';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function RequestErrandPage() {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-white flex flex-col antialiased transition-colors">
+    <div className="min-h-screen bg-er-bg text-er-text flex flex-col">
       {/* Header */}
-      <header className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <RunnerLogo className="w-8 h-8 text-blue-600 dark:text-blue-400" animate={false} />
-            <span className="font-black text-slate-900 dark:text-white text-lg tracking-tight">ERRANDRUN</span>
+      <header className="sticky top-0 er-topbar">
+        <div className="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="inline-flex items-center shrink-0">
+            <Wordmark spaced tone="surface" className="whitespace-nowrap text-lg sm:text-xl" />
           </Link>
-          <div className="flex items-center gap-3 text-xs font-bold">
-            <ThemeToggle variant="icon" />
-            <Link href="/login" className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">Sign In</Link>
-            <Link href="/signup?role=user" className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl">
-              Get Started
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <ThemeToggle variant="icon" className="sm:hidden" />
+            <ThemeToggle variant="segmented" className="hidden sm:inline-flex" />
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-er-text hover:text-er-green-text whitespace-nowrap"
+            >
+              Sign in
+            </Link>
+            <Link href="/signup?role=user" className="shrink-0">
+              <ErButton variant="primary" size="sm" className="whitespace-nowrap px-3 sm:px-4">
+                Get Started
+              </ErButton>
             </Link>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-10">
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold">
-            <Compass className="w-3.5 h-3.5 text-blue-600" />
-            Campus Task Delegation
-          </div>
-          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-            Stop Standing in Lines. Delegate Today.
-          </h1>
-          <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto">
-            From cafeteria food to faculty photocopies, verified student runners are already moving in your direction. Post an errand and have it delivered to your desk or room.
+      <main className="max-w-[1000px] mx-auto px-4 sm:px-8 py-12 sm:py-16 space-y-10">
+        <div className="text-center space-y-4">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">
+            UniUyo Campus Task Delegation
           </p>
-          <div className="pt-2">
-            <Link
-              href="/signup?role=user"
-              className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-7 py-3.5 rounded-2xl font-bold text-sm shadow-md transition-all"
-            >
-              Post Your First Errand <ArrowRight className="w-4 h-4" />
+          <h1 className="text-3xl sm:text-5xl font-bold text-er-text tracking-tight leading-[1.1]">
+            Stop standing in lines. Delegate today.
+          </h1>
+          <p className="text-sm sm:text-base text-er-muted max-w-xl mx-auto leading-relaxed">
+            From cafeteria food to faculty photocopies, verified student Runners are already moving in your direction. Post an errand with escrow protection and confirm delivery with your 4-digit PIN.
+          </p>
+          <div className="pt-2 flex flex-wrap justify-center gap-3">
+            <Link href="/signup?role=user">
+              <ErButton variant="primary" size="lg">
+                Post your first errand
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </ErButton>
             </Link>
           </div>
         </div>
 
         {/* Categories */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200">
-              <Utensils className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900">Cafeteria & Hot Meals</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Save 40 minutes of queue time during peak lunch hours. Your runner stands in line and delivers to your faculty quad.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-200">
-              <Printer className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900">Printing & Academic Runs</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Need slides or past questions printed before a 10 AM class? Dispatch a runner to the business centre with 1 click.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-200">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900">Clearance & Admin Lines</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Avoid wasting entire study days standing outside student affairs or bursary desks. Hire a runner to hold your spot.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex items-start gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
-              <Package className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900">Gate & Dorm Logistics</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Too tired to walk all the way to campus main gate for a courier delivery? Runners will meet the driver and bring it to your hostel.
-              </p>
-            </div>
-          </div>
+          {[
+            {
+              icon: Utensils,
+              title: 'Cafeteria & Hot Meals',
+              desc: 'Skip peak lunch queues. Your Runner picks up your meal and delivers straight to your hostel or faculty.',
+            },
+            {
+              icon: Printer,
+              title: 'Printing & Academic Runs',
+              desc: 'Need handouts or past questions printed before a lecture? Dispatch a verified Runner in seconds.',
+            },
+            {
+              icon: Users,
+              title: 'Clearance & Admin Lines',
+              desc: 'Save study hours on long campus queues by hiring a student Runner to hold your spot.',
+            },
+            {
+              icon: Package,
+              title: 'Gate & Hostel Deliveries',
+              desc: 'Meet dispatch riders at the campus gate and have packages brought directly to your door.',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <ErCard key={item.title} padding="lg" className="flex items-start gap-4 border-t-2 border-t-[var(--accent)]">
+                <div className="w-11 h-11 rounded-er-control bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
+                  <Icon className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <h2 className="font-bold text-base text-er-text">{item.title}</h2>
+                  <p className="text-sm text-er-muted leading-relaxed">{item.desc}</p>
+                </div>
+              </ErCard>
+            );
+          })}
         </div>
       </main>
     </div>

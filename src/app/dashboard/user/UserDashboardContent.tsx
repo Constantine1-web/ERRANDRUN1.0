@@ -168,21 +168,25 @@ export default function UserDashboardContent() {
     <div className="space-y-6">
       {/* Top Greeting + Green Wallet Hero Card */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="space-y-1">
-          <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+        <div className="space-y-1 min-w-0">
+          <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight break-words">
             Welcome back, {firstName}
           </h1>
           <p className="text-[15px] text-er-muted">What do you need done today?</p>
         </div>
 
-        <ErCard variant="green" padding="md" className="flex items-center justify-between gap-6 min-w-[270px] sm:min-w-[300px]">
-          <div>
+        <ErCard
+          variant="green"
+          padding="md"
+          className="flex flex-wrap items-center justify-between gap-4 w-full md:w-auto md:min-w-[300px]"
+        >
+          <div className="min-w-0">
             <p className="text-xs font-medium text-er-navy/80">Wallet balance</p>
-            <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-navy mt-0.5">
+            <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-navy mt-0.5 leading-tight no-underline">
               {formatCurrency(walletBalance)}
             </p>
           </div>
-          <ErButton variant="dark" size="sm" pulseOnce onClick={() => setIsTopUpOpen(true)}>
+          <ErButton variant="dark" size="sm" pulseOnce onClick={() => setIsTopUpOpen(true)} className="shrink-0">
             Top up
           </ErButton>
         </ErCard>
@@ -203,14 +207,14 @@ export default function UserDashboardContent() {
       </form>
 
       {/* 6 Service Shortcut Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         {SERVICE_SHORTCUTS.map((svc) => {
           const Icon = svc.icon;
           return (
             <Link
               key={svc.label}
               href={svc.href}
-              className="min-h-[60px] px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center gap-2.5 text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)]"
+              className="min-h-[58px] px-3 sm:px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center gap-2 sm:gap-2.5 text-sm sm:text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)] min-w-0"
             >
               <Icon className="w-4 h-4 text-[var(--link)] shrink-0" aria-hidden="true" />
               <span className="truncate">{svc.label}</span>
@@ -251,10 +255,10 @@ export default function UserDashboardContent() {
                 aria-hidden="true"
                 className="w-20 h-20 rounded-er-card bg-er-map shrink-0 border border-er-border"
               />
-              <div className="flex-1 w-full space-y-2.5">
-                <div>
-                  <h3 className="text-[17px] font-bold text-er-text">{activeErrand.title}</h3>
-                  <p className="text-sm text-er-muted mt-0.5">
+              <div className="flex-1 w-full min-w-0 space-y-2.5">
+                <div className="min-w-0">
+                  <h3 className="text-[17px] font-bold text-er-text break-words">{activeErrand.title}</h3>
+                  <p className="text-sm text-er-muted mt-0.5 break-words">
                     {activeErrand.pickup_location} to {activeErrand.delivery_location} · In progress
                   </p>
                 </div>
@@ -331,7 +335,7 @@ export default function UserDashboardContent() {
         onClose={() => setIsTopUpOpen(false)}
       >
         <form onSubmit={handleTopUpSubmit} className="space-y-4">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[1000, 2000, 5000, 10000].map((amt) => (
               <ErButton
                 key={amt}

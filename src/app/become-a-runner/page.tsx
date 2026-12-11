@@ -13,7 +13,8 @@ export default function BecomeARunnerPage() {
             <Wordmark spaced tone="surface" className="whitespace-nowrap text-lg sm:text-xl" />
           </Link>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <ThemeToggle variant="segmented" />
+            <ThemeToggle variant="icon" className="sm:hidden" />
+            <ThemeToggle variant="segmented" className="hidden sm:inline-flex" />
             <Link
               href="/login"
               className="hidden sm:inline-flex min-h-[44px] items-center px-3 text-sm font-semibold text-er-text hover:text-er-green-text whitespace-nowrap"

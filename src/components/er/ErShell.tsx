@@ -162,7 +162,7 @@ export function ErShell({
             if (e.target === e.currentTarget) setMobileMenuOpen(false);
           }}
         >
-          <aside className="w-[260px] bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6 flex flex-col h-full">
+          <aside className="w-[260px] max-w-[85vw] bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] flex flex-col h-[100dvh] overflow-y-auto">
             <div className="flex items-center justify-between px-2 mb-6">
               <Wordmark spaced />
               <button
@@ -212,63 +212,98 @@ export function ErShell({
       <div className="flex-1 flex flex-col min-w-0 lg:pl-[242px]">
         {/* Top Bar (sticky, 90% --page-bg, blur, 1px --border, scroll shadow) */}
         <header className={`sticky top-0 er-topbar ${scrolled ? 'er-topbar-scrolled' : ''}`}>
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          {/* Primary Row */}
+          <div className="max-w-[1120px] mx-auto px-3 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 aria-label="Open navigation menu"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control border border-er-border bg-er-surface text-er-text"
+                className="lg:hidden min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-er-control border border-er-border bg-er-surface text-er-text hover:bg-er-surface-hover transition-colors"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-5 h-5" aria-hidden="true" />
               </button>
-              <span className="text-sm font-medium text-er-muted">{campusLabel}</span>
+              <span className="text-sm font-medium text-er-muted whitespace-nowrap truncate">
+                {campusLabel}
+              </span>
             </div>
 
             {!hideTopRightControls && (
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                {/* Day / Night Segmented Switch */}
-                <ThemeToggle variant="segmented" />
+              <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+                {/* Desktop/Tablet Inline Controls (>=768px) */}
+                <div className="hidden md:flex items-center gap-3 shrink-0">
+                  {/* Day / Night Segmented Switch */}
+                  <ThemeToggle variant="segmented" />
 
-                {/* Request / Runner Mode Segmented Switch */}
-                <div
-                  role="group"
-                  aria-label="Mode switcher"
-                  className="hidden sm:inline-flex items-center rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onModeSwitch('requester')}
-                    aria-pressed={mode === 'requester'}
-                    className={[
-                      'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold transition-colors',
-                      mode === 'requester'
-                        ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
-                        : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
-                    ].join(' ')}
+                  {/* Request / Runner Mode Segmented Switch */}
+                  <div
+                    role="group"
+                    aria-label="Mode switcher"
+                    className="inline-flex items-center shrink-0 rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5"
                   >
-                    Request
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onModeSwitch('runner')}
-                    aria-pressed={mode === 'runner'}
-                    className={[
-                      'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold transition-colors',
-                      mode === 'runner'
-                        ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
-                        : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
-                    ].join(' ')}
+                    <button
+                      type="button"
+                      onClick={() => onModeSwitch('requester')}
+                      aria-pressed={mode === 'requester'}
+                      className={[
+                        'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 transition-colors',
+                        mode === 'requester'
+                          ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
+                          : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
+                      ].join(' ')}
+                    >
+                      Request
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onModeSwitch('runner')}
+                      aria-pressed={mode === 'runner'}
+                      className={[
+                        'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 transition-colors',
+                        mode === 'runner'
+                          ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
+                          : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
+                      ].join(' ')}
+                    >
+                      Runner
+                    </button>
+                  </div>
+
+                  {/* Wallet Chip */}
+                  <Link
+                    href="/dashboard/wallet"
+                    aria-label="Wallet balance"
+                    className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
                   >
-                    Runner
-                  </button>
+                    {walletBalance === null ? (
+                      <ErSkeleton className="h-4 w-14" />
+                    ) : (
+                      formatCurrency(walletBalance)
+                    )}
+                  </Link>
                 </div>
 
-                {/* Wallet Chip */}
+                {/* User Initials Avatar (always perfectly circular, never compressed) */}
+                <Link
+                  href="/dashboard/profile"
+                  aria-label="Student profile"
+                  className="w-11 h-11 md:w-10 md:h-10 shrink-0 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] inline-flex items-center justify-center text-xs font-bold uppercase leading-none tracking-tight select-none transition-colors"
+                >
+                  {userInitials}
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Secondary Utility Row (<768px): Day/Night + Wallet Balance with full breathing room */}
+          {!hideTopRightControls && (
+            <div className="md:hidden border-t border-[var(--border)]/60">
+              <div className="max-w-[1120px] mx-auto px-3 sm:px-8 py-2 flex items-center justify-between gap-2 flex-wrap">
+                <ThemeToggle variant="segmented" />
                 <Link
                   href="/dashboard/wallet"
                   aria-label="Wallet balance"
-                  className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center font-mono text-xs sm:text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                  className="min-h-[44px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
                 >
                   {walletBalance === null ? (
                     <ErSkeleton className="h-4 w-14" />
@@ -276,22 +311,13 @@ export function ErShell({
                     formatCurrency(walletBalance)
                   )}
                 </Link>
-
-                {/* User Initials Avatar */}
-                <Link
-                  href="/dashboard/profile"
-                  aria-label="Student profile"
-                  className="w-10 h-10 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] inline-flex items-center justify-center text-xs font-bold transition-colors"
-                >
-                  {userInitials}
-                </Link>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </header>
 
-        {/* Page Content (>=32px desktop main-area padding) */}
-        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-8 py-6 pb-24 lg:pb-12">
+        {/* Page Content (>=32px desktop main-area padding, dynamic bottom clearance above fixed mobile nav) */}
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-3 sm:px-8 py-5 sm:py-6 pb-[calc(var(--er-bottom-nav-height)+env(safe-area-inset-bottom)+1.5rem)] lg:pb-12">
           {children}
         </main>
       </div>
@@ -299,65 +325,65 @@ export function ErShell({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-t border-[var(--border-sidebar)] px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+        className="lg:hidden fixed bottom-0 inset-x-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-t border-[var(--border-sidebar)] pb-[env(safe-area-inset-bottom)]"
         style={{ zIndex: 'var(--z-sidebar)' }}
       >
-        <div className="flex items-center justify-around max-w-md mx-auto gap-1">
+        <div className="grid grid-cols-5 items-center max-w-md mx-auto gap-0.5 sm:gap-1 min-h-[70px] px-1.5 sm:px-2 py-1.5">
           {mode === 'requester' ? (
             <>
               <Link
                 href="/dashboard/user"
                 aria-current={pathname === '/dashboard/user' ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/user'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <Home className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <Home className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Home
               </Link>
               <Link
                 href="/dashboard/errands"
                 aria-current={pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new' ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <ListChecks className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <ListChecks className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Activity
               </Link>
               <Link
                 href="/dashboard/errands/new"
-                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center gap-1 text-xs font-bold er-btn-primary"
+                className="min-h-[44px] px-2 sm:px-3 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center gap-1 text-xs font-bold whitespace-nowrap er-btn-primary"
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 New
               </Link>
               <Link
                 href="/dashboard/wallet"
                 aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/wallet'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <Wallet className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <Wallet className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Wallet
               </Link>
               <Link
                 href="/dashboard/messages"
                 aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
-                className={`relative min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`relative min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/messages'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <MessageSquare className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <MessageSquare className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Messages
                 {unreadMessages > 0 && (
                   <span className="absolute top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-bold flex items-center justify-center">
@@ -371,56 +397,56 @@ export function ErShell({
               <Link
                 href="/dashboard/runner"
                 aria-current={pathname === '/dashboard/runner' ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/runner'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <Compass className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Dashboard
+                <Compass className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
+                Home
               </Link>
               <Link
                 href="/dashboard/runner/tasks"
                 aria-current={pathname?.startsWith('/dashboard/runner/tasks') ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname?.startsWith('/dashboard/runner/tasks')
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <ListChecks className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <ListChecks className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Tasks
               </Link>
               <button
                 type="button"
                 onClick={onToggleRunnerOnline}
-                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center text-xs font-bold er-btn-primary"
+                className="min-h-[44px] px-1.5 sm:px-3 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center text-[11px] sm:text-xs font-bold whitespace-nowrap er-btn-primary"
               >
-                {isRunnerOnline ? 'On duty' : 'Go online'}
+                {isRunnerOnline ? 'On duty' : 'Online'}
               </button>
               <Link
                 href="/dashboard/wallet"
                 aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
-                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/wallet'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <Wallet className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Earnings
+                <Wallet className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
+                Wallet
               </Link>
               <Link
                 href="/dashboard/messages"
                 aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
-                className={`relative min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                className={`relative min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/messages'
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
-                <MessageSquare className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                <MessageSquare className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
                 Messages
                 {unreadMessages > 0 && (
                   <span className="absolute top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-bold flex items-center justify-center">

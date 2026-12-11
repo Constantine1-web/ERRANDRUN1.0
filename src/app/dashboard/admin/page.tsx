@@ -584,7 +584,7 @@ export default function AdminDashboard() {
               onClick={() => setMobileNavOpen(false)}
               aria-hidden="true"
             />
-            <aside className="relative w-[264px] max-w-[82vw] bg-[var(--sidebar-bg)] border-r border-[var(--border-sidebar)] h-full shadow-[var(--shadow-modal)] z-10">
+            <aside className="relative w-[264px] max-w-[85vw] bg-[var(--sidebar-bg)] border-r border-[var(--border-sidebar)] h-[100dvh] overflow-y-auto shadow-[var(--shadow-modal)] z-10 pb-[env(safe-area-inset-bottom)]">
               {renderSidebarNav()}
             </aside>
           </div>
@@ -620,6 +620,7 @@ export default function AdminDashboard() {
                 aria-pressed={isDark}
                 aria-label={isDark ? 'Switch to day mode' : 'Switch to night mode'}
                 onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                className="shrink-0 whitespace-nowrap"
               >
                 {isDark ? 'Switch to Day' : 'Switch to Night'}
               </ErButton>
@@ -1192,7 +1193,7 @@ export default function AdminDashboard() {
                                 </span>
                               )}
                               {!isSuspended && u.role !== 'admin' ? (
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                                   <ErInput
                                     aria-label={`Suspension reason for ${u.full_name}`}
                                     placeholder="Reason…"
@@ -1200,7 +1201,7 @@ export default function AdminDashboard() {
                                     onChange={(e) =>
                                       setUserActionNotes((prev) => ({ ...prev, [u.id]: e.target.value }))
                                     }
-                                    className="w-36 !min-h-[40px] text-xs"
+                                    className="w-full sm:w-36 !min-h-[44px] sm:!min-h-[40px] text-xs"
                                   />
                                   <ErButton
                                     variant="danger-outline"

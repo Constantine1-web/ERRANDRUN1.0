@@ -99,9 +99,7 @@ export default function DashboardLayout({
           .eq('user_id', session.user.id)
           .maybeSingle();
 
-        if (wallet) {
-          setWalletBalance(Number(wallet.balance || 0));
-        }
+        setWalletBalance(wallet ? Number(wallet.balance || 0) : 0);
 
         const { count } = await supabase
           .from('notifications')
@@ -114,6 +112,7 @@ export default function DashboardLayout({
         }
       } catch (err) {
         console.warn('DashboardLayout session sync warning:', err);
+        setWalletBalance((prev) => (prev === null ? 0 : prev));
       }
     };
 
@@ -156,12 +155,16 @@ export default function DashboardLayout({
     return <>{children}</>;
   }
 
-  const initials = (user?.fullName || 'ER')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('') || 'ER';
+  const nameParts = (user?.fullName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const initials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[1][0]}`.toUpperCase()
+      : nameParts.length === 1
+      ? nameParts[0].slice(0, 2).toUpperCase()
+      : 'ER';
 
   return (
     <ErShell

@@ -27,7 +27,7 @@ export interface ErButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElem
 }
 
 const SIZE_CLASSES: Record<ErButtonSize, string> = {
-  sm: 'min-h-[40px] px-4 text-sm',
+  sm: 'min-h-[44px] sm:min-h-[40px] px-4 text-sm',
   md: 'min-h-[44px] px-5 text-[15px]',
   lg: 'min-h-[48px] px-6 text-[15px]',
 };

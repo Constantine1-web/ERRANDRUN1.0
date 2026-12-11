@@ -21,9 +21,9 @@ export default function LandingPage() {
     <div className="min-h-screen bg-er-bg text-er-text flex flex-col">
       {/* Navy Top Header + Hero */}
       <div className="bg-er-navy text-er-inverse">
-        <header className="max-w-[1160px] mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
-          <Link href="/" className="inline-flex items-center">
-            <Wordmark spaced={false} />
+        <header className="max-w-[1160px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex items-center shrink-0">
+            <Wordmark spaced={false} className="whitespace-nowrap" />
           </Link>
 
           <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-8 text-sm font-medium text-er-navy-muted">
@@ -51,14 +51,14 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <div className="md:hidden flex items-center gap-2">
+          <div className="md:hidden flex items-center gap-2 shrink-0">
             <ThemeToggle variant="icon" />
             <button
               type="button"
               aria-label="Toggle menu"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="min-h-[44px] px-4 rounded-er-control border border-er-navy-elevated text-sm font-semibold text-er-inverse"
+              className="min-h-[44px] px-4 rounded-er-control border border-er-navy-elevated text-sm font-semibold text-er-inverse whitespace-nowrap shrink-0"
             >
               {mobileMenuOpen ? 'Close' : 'Menu'}
             </button>
@@ -128,10 +128,10 @@ export default function LandingPage() {
                   </div>
                   <span className="font-mono font-bold text-base text-er-text">₦800</span>
                 </div>
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-er-divider">
-                  <span className="font-semibold text-er-green-text">• Matching</span>
-                  <span className="text-er-muted">• In progress</span>
-                  <span className="text-er-muted">• Delivered</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-er-divider">
+                  <span className="font-semibold text-er-green-text whitespace-nowrap">• Matching</span>
+                  <span className="text-er-muted whitespace-nowrap">• In progress</span>
+                  <span className="text-er-muted whitespace-nowrap">• Delivered</span>
                 </div>
               </ErCard>
             </div>
@@ -156,7 +156,7 @@ export default function LandingPage() {
             <Link
               key={svc.num}
               href={svc.href}
-              className="rounded-er-card bg-er-surface border border-er-border p-4 space-y-2 hover:border-er-navy transition-colors"
+              className="rounded-er-card bg-er-surface border border-er-border p-4 space-y-2 hover:border-[var(--accent)] transition-colors"
             >
               <span className="text-xs font-mono text-er-muted block">{svc.num}</span>
               <h3 className="text-[15px] font-bold text-er-text leading-snug">{svc.title}</h3>
