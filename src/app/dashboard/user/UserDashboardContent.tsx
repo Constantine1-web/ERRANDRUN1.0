@@ -8,6 +8,16 @@ import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
 import toast from 'react-hot-toast';
+import {
+  Clock,
+  LayoutGrid,
+  Package,
+  Printer,
+  ShoppingBag,
+  Utensils,
+  Compass,
+  Receipt,
+} from 'lucide-react';
 import { ErButton, ErCard, ErFormField, ErInput, ErModal, ErSkeleton, ErSkeletonListRows } from '@/components/er';
 
 interface ActiveErrandSummary {
@@ -29,12 +39,12 @@ interface RecentLedgerRow {
 }
 
 const SERVICE_SHORTCUTS = [
-  { label: 'Cafeteria', href: '/dashboard/errands/new?category=food_delivery' },
-  { label: 'Printing', href: '/dashboard/errands/new?category=academic' },
-  { label: 'Queue Wait', href: '/dashboard/errands/new?category=campus_errand' },
-  { label: 'Shopping', href: '/dashboard/errands/new?category=personal' },
-  { label: 'Deliveries', href: '/dashboard/errands/new?category=personal' },
-  { label: 'More', href: '/dashboard/services' },
+  { label: 'Cafeteria', href: '/dashboard/errands/new?category=food_delivery', icon: Utensils },
+  { label: 'Printing', href: '/dashboard/errands/new?category=academic', icon: Printer },
+  { label: 'Queue Wait', href: '/dashboard/errands/new?category=campus_errand', icon: Clock },
+  { label: 'Shopping', href: '/dashboard/errands/new?category=personal', icon: ShoppingBag },
+  { label: 'Deliveries', href: '/dashboard/errands/new?category=personal', icon: Package },
+  { label: 'More', href: '/dashboard/services', icon: LayoutGrid },
 ];
 
 function formatShortId(id?: string | null): string {
@@ -194,15 +204,19 @@ export default function UserDashboardContent() {
 
       {/* 6 Service Shortcut Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {SERVICE_SHORTCUTS.map((svc) => (
-          <Link
-            key={svc.label}
-            href={svc.href}
-            className="min-h-[60px] px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)]"
-          >
-            {svc.label}
-          </Link>
-        ))}
+        {SERVICE_SHORTCUTS.map((svc) => {
+          const Icon = svc.icon;
+          return (
+            <Link
+              key={svc.label}
+              href={svc.href}
+              className="min-h-[60px] px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center gap-2.5 text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)]"
+            >
+              <Icon className="w-4 h-4 text-[var(--link)] shrink-0" aria-hidden="true" />
+              <span className="truncate">{svc.label}</span>
+            </Link>
+          );
+        })}
       </div>
 
       {/* Bottom 2-Column Grid: Your active errand + Recent activity */}
@@ -270,6 +284,9 @@ export default function UserDashboardContent() {
             </div>
           ) : (
             <div className="py-6 space-y-4">
+              <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted flex items-center justify-center">
+                <Compass className="w-5 h-5" aria-hidden="true" />
+              </div>
               <p className="text-sm text-er-muted">You have no active errands right now.</p>
               <ErButton variant="primary" onClick={() => router.push('/dashboard/errands/new')}>
                 New errand
@@ -296,7 +313,12 @@ export default function UserDashboardContent() {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-er-muted py-4">No recent wallet or errand activity yet.</p>
+            <div className="py-6 space-y-2">
+              <div className="w-9 h-9 rounded-er-control bg-er-done-bg text-er-muted flex items-center justify-center">
+                <Receipt className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <p className="text-sm text-er-muted">No recent wallet or errand activity yet.</p>
+            </div>
           )}
         </ErCard>
       </div>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ClipboardList } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { formatCurrency } from '@/utils/pricing';
 import {
@@ -143,6 +144,9 @@ export default function ErrandsActivityPage() {
           <ErSkeletonListRows rows={4} />
         ) : filteredErrands.length === 0 ? (
           <div className="py-12 text-center space-y-4">
+            <div className="w-11 h-11 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+              <ClipboardList className="w-5 h-5" aria-hidden="true" />
+            </div>
             <p className="text-base font-bold text-er-text">No errands found</p>
             <p className="text-sm text-er-muted">
               {search ? 'Try searching with a different title or errand number.' : 'You have not posted any errands in this view yet.'}

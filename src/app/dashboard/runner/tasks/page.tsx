@@ -2,14 +2,19 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { MapPin, Clock, AlertCircle, Bike, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Briefcase, PackageSearch } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
-import { ErCard, ErSkeletonListRows } from '@/components/er';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import {
+  ErBadge,
+  ErBanner,
+  ErButton,
+  ErCard,
+  ErSkeletonListRows,
+  mapErrandStatusToBadge,
+} from '@/components/er';
 
 interface ErrandTask {
   id: string;
@@ -31,7 +36,7 @@ export default function RunnerTasksPage() {
   const [available, setAvailable] = useState<ErrandTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ type: 'info' | 'danger'; text: string } | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -52,15 +57,14 @@ export default function RunnerTasksPage() {
           .eq('status', 'unassigned')
           .order('created_at', { ascending: false });
 
-        if (availErr) {
-          console.warn('Failed to fetch available errands', availErr);
-        } else {
+        if (!availErr) {
           setAvailable(availData || []);
         }
       } catch (err) {
         console.warn('Failed to load runner tasks page', err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     load();
@@ -91,7 +95,6 @@ export default function RunnerTasksPage() {
             } else if (payload.eventType === 'INSERT') {
               if (newItem) copy.unshift(newItem as ErrandTask);
             }
-
             return copy;
           });
 
@@ -100,7 +103,7 @@ export default function RunnerTasksPage() {
           if (newItemStatus === 'unassigned' && newItemId) {
             setAssigned((prev) => prev.filter((t) => t.id !== newItemId));
           }
-        }
+        },
       )
       .subscribe();
 
@@ -108,7 +111,7 @@ export default function RunnerTasksPage() {
       .channel(`runner_available_${user.id}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'errands', filter: `status.eq.unassigned` },
+        { event: '*', schema: 'public', table: 'errands', filter: 'status.eq.unassigned' },
         (payload) => {
           setAvailable((prev) => {
             const copy = [...prev];
@@ -124,22 +127,15 @@ export default function RunnerTasksPage() {
               if (newItem && newItem.status === 'unassigned') {
                 if (idx > -1) copy[idx] = newItem as ErrandTask;
                 else copy.unshift(newItem as ErrandTask);
-              } else {
-                if (idx > -1) copy.splice(idx, 1);
+              } else if (idx > -1) {
+                copy.splice(idx, 1);
               }
             } else if (payload.eventType === 'INSERT') {
               if (newItem) copy.unshift(newItem as ErrandTask);
             }
-
             return copy;
           });
-
-          const claimedBy = (payload.new as Partial<ErrandTask> | undefined)?.runner_id;
-          const newItemId = (payload.new as Partial<ErrandTask> | undefined)?.id;
-          if (claimedBy && newItemId) {
-            setAvailable((prev) => prev.filter((t) => t.id !== newItemId));
-          }
-        }
+        },
       )
       .subscribe();
 
@@ -151,11 +147,13 @@ export default function RunnerTasksPage() {
 
   const accept = async (id: string) => {
     if (!user?.id) return;
-
     const taskToAccept = available.find((t) => t.id === id);
-    if (taskToAccept && taskToAccept.min_runner_rating && taskToAccept.min_runner_rating > 0) {
+    if (taskToAccept?.min_runner_rating && taskToAccept.min_runner_rating > 0) {
       if ((user.rating || 0) < taskToAccept.min_runner_rating) {
-        setMessage(`This task requires a runner rating of ${taskToAccept.min_runner_rating}★ or higher.`);
+        setMessage({
+          type: 'danger',
+          text: `This task requires a runner rating of ${taskToAccept.min_runner_rating}★ or higher.`,
+        });
         return;
       }
     }
@@ -168,16 +166,13 @@ export default function RunnerTasksPage() {
         body: JSON.stringify({ errandId: id }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Accept failed');
-      setMessage('Accepted errand.');
-      setAssigned((s) => [
-        { id, title: '(updating)', pickup_location: '', delivery_location: '', total_fee: 0, status: 'assigned' },
-        ...s,
-      ]);
-      setAvailable((a) => a.filter((x) => x.id !== id));
+      if (!res.ok || !json.success) {
+        setMessage({ type: 'danger', text: json.error || 'Could not accept errand' });
+        return;
+      }
       router.push(`/dashboard/runner/accepted/${id}`);
-    } catch (err: any) {
-      setMessage(err?.message || 'Failed to accept');
+    } catch {
+      setMessage({ type: 'danger', text: 'Failed to accept errand' });
     } finally {
       setActionLoading(null);
     }
@@ -193,178 +188,149 @@ export default function RunnerTasksPage() {
         body: JSON.stringify({ errandId: id }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Decline failed');
-      setMessage('Declined errand.');
-      setAssigned((s) => s.filter((t) => t.id !== id));
-    } catch (err: any) {
-      setMessage(err?.message || 'Failed to decline');
+      if (!res.ok || !json.success) {
+        setMessage({ type: 'danger', text: json.error || 'Could not decline errand' });
+      } else {
+        setAssigned((prev) => prev.filter((t) => t.id !== id));
+        setMessage({ type: 'info', text: 'Errand returned to the campus queue.' });
+      }
+    } catch {
+      setMessage({ type: 'danger', text: 'Failed to decline errand' });
     } finally {
       setActionLoading(null);
     }
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 md:py-8 space-y-6 animate-fadeIn">
-
-      {/* ── HEADER ── */}
-      <div className="pb-4 border-b border-slate-200">
-        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-          Flight Operations
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-          Runner Mission Roster
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight">
+          Tasks
         </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Review tasks currently assigned to you and browse unassigned campus errands.
+        <p className="text-sm text-er-muted">
+          Manage your active assignments and claim new UniUyo errands in real time.
         </p>
       </div>
 
-      {message && (
-        <div className={`p-3.5 rounded-2xl flex items-center gap-2.5 text-xs font-medium border ${
-          message.toLowerCase().includes('fail') || message.toLowerCase().includes('require')
-            ? 'text-rose-700 bg-rose-50 border-rose-200'
-            : 'text-emerald-700 bg-emerald-50 border-emerald-200'
-        }`}>
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{message}</span>
-        </div>
-      )}
+      {message && <ErBanner variant={message.type}>{message.text}</ErBanner>}
 
-      {/* ── SECTION 1: ASSIGNED MISSIONS ── */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-            Assigned to You
-          </h2>
-          <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black">
-            {assigned.length} Active
-          </span>
-        </div>
+      {/* Active Assignments */}
+      <ErCard padding="lg" className="space-y-4">
+        <h2 className="text-lg font-bold text-er-text">Your active assignments</h2>
 
         {loading ? (
-          <ErCard padding="lg">
-            <ErSkeletonListRows rows={3} />
-          </ErCard>
+          <ErSkeletonListRows rows={2} />
         ) : assigned.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 border border-dashed border-slate-300 text-center space-y-1">
-            <p className="text-sm font-bold text-slate-800">No active assignments</p>
-            <p className="text-xs text-slate-500">Claim an errand from the list below or on the Opportunity Radar.</p>
+          <div className="py-8 text-center space-y-2">
+            <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+              <Briefcase className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-bold text-er-text">No active assignments</p>
+            <p className="text-xs text-er-muted">Accept an available errand below to start earning.</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {assigned.map((t) => (
-              <div
-                key={t.id}
-                className="bg-white rounded-3xl border-2 border-blue-500/80 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5"
-              >
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="info" className="text-[10px] uppercase font-black tracking-wider">
-                      {t.status.replace('_', ' ')}
-                    </Badge>
-                    {t.priority === 'urgent' && (
-                      <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-black uppercase">
-                        Urgent
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900">{t.title}</h3>
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>{t.pickup_location} → {t.delivery_location}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between md:justify-end gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => router.push(`/dashboard/runner/accepted/${t.id}`)}
-                    className="font-bold text-xs shadow-sm"
-                  >
-                    <Bike className="w-4 h-4 mr-1.5" />
-                    Launch Console
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="md"
-                    onClick={() => decline(t.id)}
-                    isLoading={actionLoading === t.id}
-                    className="text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50"
-                  >
-                    Decline
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ── SECTION 2: OPEN CAMPUS ERRANDS ── */}
-      <section className="space-y-3 pt-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-            Open Campus Errands
-          </h2>
-          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-black">
-            {available.length} Available
-          </span>
-        </div>
-
-        {available.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 border border-dashed border-slate-300 text-center text-xs text-slate-400">
-            No unassigned errands waiting right now.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {available.map((t) => {
-              const payout = Number(t.total_fee) * 0.8;
+          <div className="divide-y divide-er-divider">
+            {assigned.map((t) => {
+              const payout = Math.round(Number(t.total_fee || 0) * 0.8);
               return (
                 <div
                   key={t.id}
-                  className="bg-white hover:bg-slate-50 border border-slate-200 rounded-3xl p-5 transition-all shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1"
                 >
-                  <div className="flex-1 space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-slate-900 text-base">{t.title}</h3>
-                      {t.min_runner_rating && t.min_runner_rating > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200">
-                          ★ {t.min_runner_rating}+ Rating Required
-                        </span>
-                      )}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[15px] font-bold text-er-text">{t.title}</p>
+                      <ErBadge status={mapErrandStatusToBadge(t.status)} />
                     </div>
-                    <p className="text-xs text-slate-500">
-                      📍 {t.pickup_location} → 📦 {t.delivery_location}
+                    <p className="text-xs text-er-muted">
+                      {t.pickup_location} to {t.delivery_location}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between md:justify-end gap-6 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 shrink-0">
-                    <div className="text-left md:text-right">
-                      <span className="font-mono text-xl font-black text-emerald-600 block leading-none">
-                        {formatCurrency(payout)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 uppercase font-bold">80% Payout</span>
-                    </div>
-
-                    <Button
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <span className="font-mono text-base font-bold text-er-text mr-1">
+                      {formatCurrency(payout)}
+                    </span>
+                    <ErButton
                       variant="primary"
-                      size="md"
-                      onClick={() => accept(t.id)}
-                      isLoading={actionLoading === t.id}
-                      className="font-bold text-xs"
+                      size="sm"
+                      onClick={() => router.push(`/dashboard/runner/accepted/${t.id}`)}
                     >
-                      Accept Task
-                      <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                    </Button>
+                      Open run
+                    </ErButton>
+                    {t.status !== 'completed' && (
+                      <ErButton
+                        variant="danger-outline"
+                        size="sm"
+                        isLoading={actionLoading === t.id}
+                        onClick={() => decline(t.id)}
+                      >
+                        Decline
+                      </ErButton>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </section>
+      </ErCard>
 
+      {/* Available Queue */}
+      <ErCard padding="lg" className="space-y-4">
+        <h2 className="text-lg font-bold text-er-text">Available campus errands</h2>
+
+        {loading ? (
+          <ErSkeletonListRows rows={3} />
+        ) : available.length === 0 ? (
+          <div className="py-8 text-center space-y-2">
+            <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+              <PackageSearch className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-bold text-er-text">Queue is clear</p>
+            <p className="text-xs text-er-muted">New student errands will appear here automatically.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-er-divider">
+            {available.map((t) => {
+              const payout = Math.round(Number(t.total_fee || 0) * 0.8);
+              return (
+                <div
+                  key={t.id}
+                  className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[15px] font-bold text-er-text">{t.title}</p>
+                      {(t.priority === 'urgent' || t.priority === 'high') && (
+                        <ErBadge status="high_priority" />
+                      )}
+                    </div>
+                    <p className="text-xs text-er-muted">
+                      {t.pickup_location} to {t.delivery_location}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="font-mono text-base font-bold text-er-text">
+                      {formatCurrency(payout)}
+                    </span>
+                    <ErButton
+                      variant="primary"
+                      size="sm"
+                      isLoading={actionLoading === t.id}
+                      loadingLabel="Accepting…"
+                      onClick={() => accept(t.id)}
+                    >
+                      Accept
+                    </ErButton>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </ErCard>
     </div>
   );
 }

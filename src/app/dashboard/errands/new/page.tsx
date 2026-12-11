@@ -38,11 +38,14 @@ const CATEGORIES: { label: string; value: ErrandCategory }[] = [
   { label: 'Administrative Errands', value: 'custom' },
 ];
 
+const DRAFT_STORAGE_KEY = 'er_new_errand_draft_v1';
+
 function NewErrandContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [step, setStep] = useState(1);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
   // Step 1
   const [selectedCategoryLabel, setSelectedCategoryLabel] = useState('Food & Meals');
@@ -77,6 +80,36 @@ function NewErrandContent() {
     message: '',
   });
 
+  // Restore draft from sessionStorage (URL query params override if present)
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (typeof d.step === 'number' && d.step >= 1 && d.step <= 5) setStep(d.step);
+        if (d.selectedCategoryLabel) setSelectedCategoryLabel(d.selectedCategoryLabel);
+        if (d.category) setCategory(d.category);
+        if (typeof d.title === 'string') setTitle(d.title);
+        if (typeof d.description === 'string') setDescription(d.description);
+        if (typeof d.pickupLocation === 'string') setPickupLocation(d.pickupLocation);
+        if (typeof d.nearbyLandmark === 'string') setNearbyLandmark(d.nearbyLandmark);
+        if (typeof d.pickupInstructions === 'string') setPickupInstructions(d.pickupInstructions);
+        if (d.pickupCoords) setPickupCoords(d.pickupCoords);
+        if (typeof d.dropoffLocation === 'string') setDropoffLocation(d.dropoffLocation);
+        if (typeof d.recipientName === 'string') setRecipientName(d.recipientName);
+        if (typeof d.recipientPhone === 'string') setRecipientPhone(d.recipientPhone);
+        if (typeof d.deliveryInstructions === 'string') setDeliveryInstructions(d.deliveryInstructions);
+        if (typeof d.expressDelivery === 'boolean') setExpressDelivery(d.expressDelivery);
+        if (typeof d.heavyBulky === 'boolean') setHeavyBulky(d.heavyBulky);
+        if (typeof d.itemBudgetInput === 'string') setItemBudgetInput(d.itemBudgetInput);
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
   useEffect(() => {
     const paramCat = searchParams.get('category') as ErrandCategory | null;
     const paramQ = searchParams.get('q');
@@ -89,6 +122,54 @@ function NewErrandContent() {
       }
     }
   }, [searchParams]);
+
+  // Persist wizard draft to sessionStorage on every field or step change
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      window.sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          step,
+          selectedCategoryLabel,
+          category,
+          title,
+          description,
+          pickupLocation,
+          nearbyLandmark,
+          pickupInstructions,
+          pickupCoords,
+          dropoffLocation,
+          recipientName,
+          recipientPhone,
+          deliveryInstructions,
+          expressDelivery,
+          heavyBulky,
+          itemBudgetInput,
+        }),
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [
+    draftHydrated,
+    step,
+    selectedCategoryLabel,
+    category,
+    title,
+    description,
+    pickupLocation,
+    nearbyLandmark,
+    pickupInstructions,
+    pickupCoords,
+    dropoffLocation,
+    recipientName,
+    recipientPhone,
+    deliveryInstructions,
+    expressDelivery,
+    heavyBulky,
+    itemBudgetInput,
+  ]);
 
   useEffect(() => {
     authFetch('/api/subscriptions/campus-pass')
@@ -185,6 +266,11 @@ function NewErrandContent() {
         throw new Error(data?.error || 'Failed to create errand');
       }
 
+      try {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
       setCreatedSuccess(true);
       toast.success('Errand requested! Escrow secured.');
       setTimeout(() => {

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Heart } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { formatCurrency } from '@/utils/pricing';
 import { ErButton, ErCard, ErListRow, ErSkeletonListRows } from '@/components/er';
@@ -60,6 +61,9 @@ export default function FavoritesPage() {
           <ErSkeletonListRows rows={4} showBadge={false} />
         ) : recentCompleted.length === 0 ? (
           <div className="py-10 text-center space-y-4">
+            <div className="w-11 h-11 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+              <Heart className="w-5 h-5" aria-hidden="true" />
+            </div>
             <p className="text-base font-bold text-er-text">No saved runs yet</p>
             <p className="text-sm text-er-muted">
               Completed errands will appear here so you can quickly request them again.

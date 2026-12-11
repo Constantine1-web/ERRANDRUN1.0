@@ -15,6 +15,7 @@ import {
   Compass,
 } from 'lucide-react';
 import { Wordmark } from './Wordmark';
+import { ErSkeleton } from './ErSkeleton';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { formatCurrency } from '@/utils/pricing';
 
@@ -269,7 +270,11 @@ export function ErShell({
                   aria-label="Wallet balance"
                   className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center font-mono text-xs sm:text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
                 >
-                  {walletBalance === null ? '…' : formatCurrency(walletBalance)}
+                  {walletBalance === null ? (
+                    <ErSkeleton className="h-4 w-14" />
+                  ) : (
+                    formatCurrency(walletBalance)
+                  )}
                 </Link>
 
                 {/* User Initials Avatar */}
@@ -294,7 +299,7 @@ export function ErShell({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-t border-[var(--border-sidebar)] px-2 py-2"
+        className="lg:hidden fixed bottom-0 inset-x-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-t border-[var(--border-sidebar)] px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
         style={{ zIndex: 'var(--z-sidebar)' }}
       >
         <div className="flex items-center justify-around max-w-md mx-auto gap-1">
@@ -302,52 +307,87 @@ export function ErShell({
             <>
               <Link
                 href="/dashboard/user"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname === '/dashboard/user' ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/user'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <Home className="w-4 h-4 mb-0.5" aria-hidden="true" />
                 Home
               </Link>
               <Link
                 href="/dashboard/errands"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new' ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <ListChecks className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Errands
+                Activity
               </Link>
               <Link
                 href="/dashboard/errands/new"
-                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center gap-1 text-xs font-bold"
+                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center gap-1 text-xs font-bold er-btn-primary"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
-                Request
+                New
+              </Link>
+              <Link
+                href="/dashboard/wallet"
+                aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/wallet'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
+              >
+                <Wallet className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                Wallet
               </Link>
               <Link
                 href="/dashboard/messages"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
+                className={`relative min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/messages'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <MessageSquare className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Inbox
-              </Link>
-              <Link
-                href="/dashboard/profile"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
-              >
-                <User className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Profile
+                Messages
+                {unreadMessages > 0 && (
+                  <span className="absolute top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-bold flex items-center justify-center">
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                )}
               </Link>
             </>
           ) : (
             <>
               <Link
                 href="/dashboard/runner"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname === '/dashboard/runner' ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/runner'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <Compass className="w-4 h-4 mb-0.5" aria-hidden="true" />
                 Dashboard
               </Link>
               <Link
                 href="/dashboard/runner/tasks"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname?.startsWith('/dashboard/runner/tasks') ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname?.startsWith('/dashboard/runner/tasks')
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <ListChecks className="w-4 h-4 mb-0.5" aria-hidden="true" />
                 Tasks
@@ -355,23 +395,38 @@ export function ErShell({
               <button
                 type="button"
                 onClick={onToggleRunnerOnline}
-                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center text-xs font-bold"
+                className="min-h-[44px] px-4 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center text-xs font-bold er-btn-primary"
               >
                 {isRunnerOnline ? 'On duty' : 'Go online'}
               </button>
               <Link
                 href="/dashboard/wallet"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
+                className={`min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/wallet'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
                 <Wallet className="w-4 h-4 mb-0.5" aria-hidden="true" />
                 Earnings
               </Link>
               <Link
-                href="/dashboard/profile"
-                className="min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] font-medium text-er-navy-muted hover:text-er-inverse"
+                href="/dashboard/messages"
+                aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
+                className={`relative min-h-[44px] px-2 flex flex-col items-center justify-center text-[11px] transition-colors ${
+                  pathname === '/dashboard/messages'
+                    ? 'text-[var(--accent)] font-bold'
+                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                }`}
               >
-                <User className="w-4 h-4 mb-0.5" aria-hidden="true" />
-                Profile
+                <MessageSquare className="w-4 h-4 mb-0.5" aria-hidden="true" />
+                Messages
+                {unreadMessages > 0 && (
+                  <span className="absolute top-0.5 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-text)] text-[10px] font-bold flex items-center justify-center">
+                    {unreadMessages > 9 ? '9+' : unreadMessages}
+                  </span>
+                )}
               </Link>
             </>
           )}
