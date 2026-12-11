@@ -10,6 +10,7 @@ import {
   ErFilterTabs,
   ErInput,
   ErListRow,
+  ErSkeletonListRows,
   mapErrandStatusToBadge,
 } from '@/components/er';
 
@@ -139,7 +140,7 @@ export default function ErrandsActivityPage() {
       {/* Errands List Container */}
       <ErCard padding="md">
         {loading ? (
-          <div className="py-12 text-center text-sm text-er-muted">Loading activity...</div>
+          <ErSkeletonListRows rows={4} />
         ) : filteredErrands.length === 0 ? (
           <div className="py-12 text-center space-y-4">
             <p className="text-base font-bold text-er-text">No errands found</p>

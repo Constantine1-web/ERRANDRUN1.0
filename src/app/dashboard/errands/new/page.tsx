@@ -16,6 +16,7 @@ import {
   ErFormField,
   ErInput,
   ErModal,
+  ErSkeletonFormCard,
   ErStepper,
   ErTextarea,
 } from '@/components/er';
@@ -575,7 +576,7 @@ function NewErrandContent() {
 
 export default function NewErrandPage() {
   return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-er-muted">Loading errand wizard...</div>}>
+    <Suspense fallback={<ErSkeletonFormCard fields={4} />}>
       <NewErrandContent />
     </Suspense>
   );

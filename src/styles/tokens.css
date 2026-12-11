@@ -46,6 +46,8 @@
   --avatar-text: #FFFFFF;
   --seg-active-bg: #0C1A2B;
   --seg-active-text: #FFFFFF;
+  --skeleton-base: #D6E0DB;
+  --skeleton-shine: #E9F0EC;
 
   /* Elevation & Z-Index */
   --shadow-card: 0 2px 6px rgba(12, 26, 43, 0.08);
@@ -138,6 +140,8 @@
   --avatar-text: #0C1A2B;
   --seg-active-bg: #F4F8FC;
   --seg-active-text: #0C1A2B;
+  --skeleton-base: #1E3350;
+  --skeleton-shine: #2A456B;
 
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35);
   --shadow-topbar: 0 2px 12px rgba(0, 0, 0, 0.45);

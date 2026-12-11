@@ -10,3 +10,13 @@ export { ErFormField, ErInput, ErTextarea, ErSelect, ErFileInput } from './ErFor
 export { ErModal } from './ErModal';
 export { ErAuthSplit } from './ErAuthSplit';
 export { ErShell, type ShellMode, type ErShellProps } from './ErShell';
+export {
+  ErSkeleton,
+  ErSkeletonListRows,
+  ErSkeletonKpiGrid,
+  ErSkeletonDashboardHome,
+  ErSkeletonDetailPage,
+  ErSkeletonChat,
+  ErSkeletonFormCard,
+  ErSkeletonAdminOverview,
+} from './ErSkeleton';

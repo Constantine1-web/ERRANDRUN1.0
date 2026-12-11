@@ -18,6 +18,7 @@ import {
   ErFormField,
   ErModal,
   ErSelect,
+  ErSkeletonDetailPage,
   ErTextarea,
   mapErrandStatusToBadge,
 } from '@/components/er';
@@ -173,7 +174,7 @@ export default function ErrandDetailPage() {
   };
 
   if (loading) {
-    return <div className="py-16 text-center text-sm text-er-muted">Loading errand details...</div>;
+    return <ErSkeletonDetailPage />;
   }
 
   if (!errand) {

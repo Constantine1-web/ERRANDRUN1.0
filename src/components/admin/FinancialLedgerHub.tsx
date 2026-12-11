@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { ShieldAlert, Search, RefreshCw, PowerOff, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { ErSkeleton } from '@/components/er';
 import { formatCurrency } from '@/utils/pricing';
 
 export function FinancialLedgerHub() {
@@ -88,7 +89,14 @@ export function FinancialLedgerHub() {
           </div>
 
           {loading ? (
-            <div className="h-20 flex items-center justify-center text-xs text-slate-400">Loading settings...</div>
+            <div role="status" aria-label="Loading financial settings" className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between p-3 rounded-xl border border-er-border bg-er-surface">
+                  <ErSkeleton className="h-4 w-40" />
+                  <ErSkeleton className="h-6 w-12 rounded-full" />
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="space-y-3">
               {[

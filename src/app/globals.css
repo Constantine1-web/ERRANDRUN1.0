@@ -161,6 +161,26 @@
   .er-tile-lift:hover {
     transform: translateY(-2px);
   }
+
+  @keyframes erSkeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .er-skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--skeleton-base) 25%,
+      var(--skeleton-shine) 50%,
+      var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: erSkeletonShimmer 1.5s ease-in-out infinite;
+  }
+}
+
+.er-skeleton {
+  background-color: var(--skeleton-base);
 }
 
 @layer utilities {

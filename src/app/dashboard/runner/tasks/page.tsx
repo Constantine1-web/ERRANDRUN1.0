@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
+import { ErCard, ErSkeletonListRows } from '@/components/er';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -241,9 +242,9 @@ export default function RunnerTasksPage() {
         </div>
 
         {loading ? (
-          <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-            Loading active assignments…
-          </div>
+          <ErCard padding="lg">
+            <ErSkeletonListRows rows={3} />
+          </ErCard>
         ) : assigned.length === 0 ? (
           <div className="bg-white rounded-3xl p-8 border border-dashed border-slate-300 text-center space-y-1">
             <p className="text-sm font-bold text-slate-800">No active assignments</p>

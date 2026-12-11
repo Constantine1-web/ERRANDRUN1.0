@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
-import { ErBadge, ErButton, ErCard, ErInput, mapErrandStatusToBadge } from '@/components/er';
+import { ErBadge, ErButton, ErCard, ErInput, ErSkeletonChat, mapErrandStatusToBadge } from '@/components/er';
 
 interface ThreadItem {
   id: string;
@@ -80,12 +80,13 @@ export default function MessagesPage() {
         <p className="text-sm text-er-muted">Coordinate pickup details and delivery updates with your Runner.</p>
       </div>
 
+      {loading ? (
+        <ErSkeletonChat />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Conversation List */}
         <ErCard padding="sm" className="lg:col-span-4 space-y-1">
-          {loading ? (
-            <p className="p-4 text-sm text-er-muted">Loading conversations...</p>
-          ) : threads.length === 0 ? (
+          {threads.length === 0 ? (
             <div className="p-4 space-y-3">
               <p className="text-sm text-er-muted">No errand conversations yet.</p>
               <Link href="/dashboard/errands/new">
@@ -185,6 +186,7 @@ export default function MessagesPage() {
           )}
         </ErCard>
       </div>
+      )}
     </div>
   );
 }

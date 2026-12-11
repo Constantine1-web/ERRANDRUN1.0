@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { formatCurrency } from '@/utils/pricing';
-import { ErButton, ErCard, ErListRow } from '@/components/er';
+import { ErButton, ErCard, ErListRow, ErSkeletonListRows } from '@/components/er';
 
 interface FavoriteRun {
   id: string;
@@ -57,7 +57,7 @@ export default function FavoritesPage() {
 
       <ErCard padding="md">
         {loading ? (
-          <p className="py-10 text-center text-sm text-er-muted">Loading favorites...</p>
+          <ErSkeletonListRows rows={4} showBadge={false} />
         ) : recentCompleted.length === 0 ? (
           <div className="py-10 text-center space-y-4">
             <p className="text-base font-bold text-er-text">No saved runs yet</p>

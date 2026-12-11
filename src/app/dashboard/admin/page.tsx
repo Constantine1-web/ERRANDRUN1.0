@@ -21,6 +21,9 @@ import {
   ErFilterTabs,
   ErInput,
   ErModal,
+  ErSkeleton,
+  ErSkeletonAdminOverview,
+  ErSkeletonListRows,
   Wordmark,
   mapErrandStatusToBadge,
 } from '@/components/er';
@@ -160,8 +163,10 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
 
   if (authorized === null) {
     return (
-      <div className="min-h-screen bg-er-bg flex items-center justify-center p-8 text-sm text-er-muted">
-        Authenticating Operations Credentials…
+      <div className="min-h-screen bg-er-bg p-6 sm:p-10">
+        <div className="max-w-[1160px] mx-auto">
+          <ErSkeletonAdminOverview />
+        </div>
       </div>
     );
   }
@@ -635,28 +640,28 @@ export default function AdminDashboard() {
                   <ErCard variant="navy" padding="md">
                     <p className="text-xs font-medium text-er-navy-muted">Held in escrow</p>
                     <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-inverse mt-2">
-                      {loadingStats ? '—' : formatCurrency(heldInEscrow)}
+                      {loadingStats ? <ErSkeleton className="h-8 w-28" /> : formatCurrency(heldInEscrow)}
                     </p>
                   </ErCard>
 
                   <ErCard padding="md">
                     <p className="text-xs font-medium text-er-muted">Active errands</p>
                     <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
-                      {loadingStats ? '—' : (stats?.activeCount ?? 0)}
+                      {loadingStats ? <ErSkeleton className="h-8 w-16" /> : (stats?.activeCount ?? 0)}
                     </p>
                   </ErCard>
 
                   <ErCard padding="md">
                     <p className="text-xs font-medium text-er-muted">Pending verifications</p>
                     <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
-                      {loadingStats ? '—' : (stats?.pendingApplications ?? pendingApps.length)}
+                      {loadingStats ? <ErSkeleton className="h-8 w-16" /> : (stats?.pendingApplications ?? pendingApps.length)}
                     </p>
                   </ErCard>
 
                   <ErCard padding="md">
                     <p className="text-xs font-medium text-er-muted">Open reports</p>
                     <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
-                      {loadingDisputes ? '—' : openDisputes.length}
+                      {loadingDisputes ? <ErSkeleton className="h-8 w-16" /> : openDisputes.length}
                     </p>
                   </ErCard>
                 </div>
@@ -677,7 +682,7 @@ export default function AdminDashboard() {
                   </div>
 
                   {loadingApps ? (
-                    <p className="text-sm text-er-muted py-4">Loading verification queue…</p>
+                    <ErSkeletonListRows rows={3} showBadge={false} />
                   ) : pendingApps.length === 0 ? (
                     <p className="text-sm text-er-muted py-4">
                       No pending runner verifications right now.
@@ -748,7 +753,7 @@ export default function AdminDashboard() {
                   </div>
 
                   {loadingErrands ? (
-                    <p className="text-sm text-er-muted py-4">Loading recent errands…</p>
+                    <ErSkeletonListRows rows={3} showAction={false} />
                   ) : errands.length === 0 ? (
                     <p className="text-sm text-er-muted py-4">No errands recorded yet.</p>
                   ) : (
@@ -801,7 +806,7 @@ export default function AdminDashboard() {
                   </div>
 
                   {loadingDisputes ? (
-                    <p className="text-sm text-er-muted py-4">Loading reported issues…</p>
+                    <ErSkeletonListRows rows={2} />
                   ) : openDisputes.length === 0 ? (
                     <p className="text-sm text-er-muted py-4">
                       No open reports. All campus escrows are operating normally.
@@ -860,7 +865,7 @@ export default function AdminDashboard() {
 
                 <ErCard padding="lg">
                   {loadingApps ? (
-                    <p className="text-sm text-er-muted py-6">Loading runner applications…</p>
+                    <ErSkeletonListRows rows={4} />
                   ) : applications.length === 0 ? (
                     <p className="text-sm text-er-muted py-6">
                       No runner applications in this category.
@@ -961,7 +966,7 @@ export default function AdminDashboard() {
 
                 <ErCard padding="lg">
                   {loadingErrands ? (
-                    <p className="text-sm text-er-muted py-6">Loading errands…</p>
+                    <ErSkeletonListRows rows={4} />
                   ) : errands.length === 0 ? (
                     <p className="text-sm text-er-muted py-6">No errands found for this filter.</p>
                   ) : (
@@ -1014,7 +1019,7 @@ export default function AdminDashboard() {
 
                 <ErCard padding="lg">
                   {loadingDisputes ? (
-                    <p className="text-sm text-er-muted py-6">Loading reported issues…</p>
+                    <ErSkeletonListRows rows={3} />
                   ) : disputes.length === 0 ? (
                     <p className="text-sm text-er-muted py-6">No reports filed yet.</p>
                   ) : (
@@ -1070,7 +1075,7 @@ export default function AdminDashboard() {
 
                 <ErCard padding="lg">
                   {loadingPayouts ? (
-                    <p className="text-sm text-er-muted py-6">Loading pending payouts…</p>
+                    <ErSkeletonListRows rows={3} showBadge={false} />
                   ) : payouts.length === 0 ? (
                     <p className="text-sm text-er-muted py-6">No pending runner payout requests.</p>
                   ) : (
@@ -1155,7 +1160,7 @@ export default function AdminDashboard() {
 
                 <ErCard padding="lg">
                   {loadingUsers ? (
-                    <p className="text-sm text-er-muted py-6">Loading users…</p>
+                    <ErSkeletonListRows rows={4} />
                   ) : users.length === 0 ? (
                     <p className="text-sm text-er-muted py-6">No users found.</p>
                   ) : (

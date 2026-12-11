@@ -16,6 +16,7 @@ import {
   ErFormField,
   ErInput,
   ErModal,
+  ErSkeletonListRows,
 } from '@/components/er';
 
 interface AvailableErrand {
@@ -232,7 +233,7 @@ function RunnerDashboardInner() {
           </div>
 
           {loading ? (
-            <p className="text-sm text-er-muted py-6">Looking for available errands...</p>
+            <ErSkeletonListRows rows={3} />
           ) : availableErrands.length === 0 ? (
             <p className="text-sm text-er-muted py-6">No unassigned errands available right now.</p>
           ) : (

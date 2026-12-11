@@ -15,6 +15,7 @@ import {
   ErFormField,
   ErInput,
   ErModal,
+  ErSkeletonDetailPage,
   ErTextarea,
   mapErrandStatusToBadge,
 } from '@/components/er';
@@ -158,7 +159,7 @@ export default function AcceptedMissionPage() {
     }
   };
 
-  if (loading) return <div className="py-16 text-center text-sm text-er-muted">Loading active errand...</div>;
+  if (loading) return <ErSkeletonDetailPage />;
   if (!errand) {
     return (
       <ErCard padding="lg" className="text-center space-y-4">

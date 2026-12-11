@@ -8,7 +8,7 @@ import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import { formatCurrency } from '@/utils/pricing';
 import toast from 'react-hot-toast';
-import { ErButton, ErCard, ErFormField, ErInput, ErModal } from '@/components/er';
+import { ErButton, ErCard, ErFormField, ErInput, ErModal, ErSkeleton, ErSkeletonListRows } from '@/components/er';
 
 interface ActiveErrandSummary {
   id: string;
@@ -222,7 +222,15 @@ export default function UserDashboardContent() {
           </div>
 
           {loading ? (
-            <div className="py-8 text-sm text-er-muted">Loading active errand...</div>
+            <div role="status" aria-label="Loading active errand" className="flex flex-col sm:flex-row items-start gap-4">
+              <ErSkeleton className="w-20 h-20 rounded-er-card shrink-0" />
+              <div className="flex-1 w-full space-y-2.5">
+                <ErSkeleton className="h-5 w-44" />
+                <ErSkeleton className="h-3.5 w-64 max-w-full" />
+                <ErSkeleton className="h-2 w-full rounded-full" />
+                <ErSkeleton className="h-3 w-36" />
+              </div>
+            </div>
           ) : activeErrand ? (
             <div className="flex flex-col sm:flex-row items-start gap-4">
               <div
@@ -275,7 +283,7 @@ export default function UserDashboardContent() {
           <h2 className="text-lg font-bold text-er-text">Recent activity</h2>
 
           {loading ? (
-            <p className="text-sm text-er-muted py-4">Loading recent activity...</p>
+            <ErSkeletonListRows rows={3} showAction={false} showBadge={false} />
           ) : recentOps.length > 0 ? (
             <ul className="divide-y divide-[var(--divider)]">
               {recentOps.map((op) => (
@@ -305,7 +313,7 @@ export default function UserDashboardContent() {
             {[1000, 2000, 5000, 10000].map((amt) => (
               <ErButton
                 key={amt}
-                variant={Number(topUpAmount) === amt ? 'dark' : 'secondary'}
+                variant={Number(topUpAmount) === amt ? 'primary' : 'secondary'}
                 size="sm"
                 onClick={() => setTopUpAmount(String(amt))}
                 className="font-mono text-xs px-2"

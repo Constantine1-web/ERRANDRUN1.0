@@ -14,6 +14,8 @@ import {
   ErFormField,
   ErInput,
   ErModal,
+  ErSkeletonKpiGrid,
+  ErSkeletonListRows,
 } from '@/components/er';
 
 interface FinancialOp {
@@ -290,7 +292,7 @@ function WalletContent() {
           <h2 className="text-lg font-bold text-er-text">Ledger</h2>
 
           {loading ? (
-            <p className="text-sm text-er-muted py-6">Loading ledger...</p>
+            <ErSkeletonListRows rows={4} showAction={false} showBadge={false} />
           ) : operations.length === 0 ? (
             <p className="text-sm text-er-muted py-6">No transactions recorded on your campus ledger yet.</p>
           ) : (
@@ -464,7 +466,16 @@ function WalletContent() {
 
 export default function WalletPage() {
   return (
-    <Suspense fallback={<div className="py-12 text-center text-sm text-er-muted">Loading Campus Money Hub...</div>}>
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <ErSkeletonKpiGrid count={3} />
+          <ErCard padding="lg">
+            <ErSkeletonListRows rows={4} showAction={false} showBadge={false} />
+          </ErCard>
+        </div>
+      }
+    >
       <WalletContent />
     </Suspense>
   );

@@ -19,6 +19,7 @@ import {
   X,
   FileText
 } from 'lucide-react';
+import { ErSkeletonFormCard } from '@/components/er';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -134,9 +135,7 @@ export default function ProfilePage() {
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-xs text-slate-400 animate-pulse">
-          Retrieving student passport…
-        </div>
+        <ErSkeletonFormCard fields={5} />
       ) : (
         <div className="space-y-6">
 
