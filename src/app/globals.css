@@ -39,6 +39,10 @@
     overflow-x: hidden;
   }
 
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+  }
+
   /* Smooth colour transitions only after first paint (never on page load) */
   @media (prefers-reduced-motion: no-preference) {
     html.theme-ready body,

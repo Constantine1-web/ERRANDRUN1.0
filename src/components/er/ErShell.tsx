@@ -93,9 +93,9 @@ export function ErShell({
 
   return (
     <div className="min-h-screen flex bg-er-bg text-er-text">
-      {/* Desktop Fixed Left Sidebar (248px, --sidebar-bg + 1px --border-sidebar) */}
+      {/* Desktop Fixed Left Sidebar (242px, --sidebar-bg + 1px --border-sidebar) */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-[248px] lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6"
+        className="hidden lg:flex lg:flex-col lg:w-[242px] lg:fixed lg:inset-y-0 lg:left-0 bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border-r border-[var(--border-sidebar)] px-4 py-6"
         style={{ zIndex: 'var(--z-sidebar)' }}
       >
         <Link
@@ -132,18 +132,18 @@ export function ErShell({
             <button
               type="button"
               onClick={() => onModeSwitch('runner')}
-              className="w-full text-left rounded-er-card bg-er-navy-elevated hover:bg-er-navy-card px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-er-green"
+              className="w-full text-left rounded-er-card bg-[var(--sidebar-elevated)] hover:bg-[var(--sidebar-card)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
-              <span className="block text-xs text-er-navy-muted">Earn on campus</span>
-              <span className="block text-[15px] font-bold text-er-inverse mt-0.5">Switch Now</span>
+              <span className="block text-xs text-[var(--sidebar-text)]">Earn on campus</span>
+              <span className="block text-[15px] font-bold text-[var(--sidebar-text-strong)] mt-0.5">Switch Now</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onToggleRunnerOnline}
-              className="w-full text-left rounded-er-card bg-er-navy-elevated hover:bg-er-navy-card px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-er-green"
+              className="w-full text-left rounded-er-card bg-[var(--sidebar-elevated)] hover:bg-[var(--sidebar-card)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
-              <span className="block text-[15px] font-semibold text-er-inverse">
+              <span className="block text-[15px] font-semibold text-[var(--sidebar-text-strong)]">
                 {isRunnerOnline ? 'Go offline' : 'Go online'}
               </span>
             </button>
@@ -208,7 +208,7 @@ export function ErShell({
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-[248px]">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-[242px]">
         {/* Top Bar (sticky, 90% --page-bg, blur, 1px --border, scroll shadow) */}
         <header className={`sticky top-0 er-topbar ${scrolled ? 'er-topbar-scrolled' : ''}`}>
           <div className="max-w-[1120px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
@@ -226,11 +226,14 @@ export function ErShell({
 
             {!hideTopRightControls && (
               <div className="flex items-center gap-2.5 sm:gap-3">
+                {/* Day / Night Segmented Switch */}
+                <ThemeToggle variant="segmented" />
+
                 {/* Request / Runner Mode Segmented Switch */}
                 <div
                   role="group"
                   aria-label="Mode switcher"
-                  className="hidden sm:inline-flex items-center rounded-er-control border border-er-border bg-er-surface p-0.5"
+                  className="hidden sm:inline-flex items-center rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5"
                 >
                   <button
                     type="button"
@@ -238,7 +241,9 @@ export function ErShell({
                     aria-pressed={mode === 'requester'}
                     className={[
                       'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold transition-colors',
-                      mode === 'requester' ? 'bg-er-navy text-er-inverse' : 'text-er-text hover:bg-er-surface-hover',
+                      mode === 'requester'
+                        ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
+                        : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
                     ].join(' ')}
                   >
                     Request
@@ -249,7 +254,9 @@ export function ErShell({
                     aria-pressed={mode === 'runner'}
                     className={[
                       'min-h-[36px] px-3.5 rounded-er-badge text-xs font-semibold transition-colors',
-                      mode === 'runner' ? 'bg-er-navy text-er-inverse' : 'text-er-text hover:bg-er-surface-hover',
+                      mode === 'runner'
+                        ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
+                        : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
                     ].join(' ')}
                   >
                     Runner
@@ -260,19 +267,16 @@ export function ErShell({
                 <Link
                   href="/dashboard/wallet"
                   aria-label="Wallet balance"
-                  className="min-h-[40px] px-3.5 rounded-er-control bg-er-surface border border-er-border inline-flex items-center font-mono text-xs sm:text-sm font-bold text-er-text hover:bg-er-surface-hover transition-colors"
+                  className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center font-mono text-xs sm:text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
                 >
                   {walletBalance === null ? '…' : formatCurrency(walletBalance)}
                 </Link>
-
-                {/* Day / Night Mode Toggle */}
-                <ThemeToggle variant="icon" />
 
                 {/* User Initials Avatar */}
                 <Link
                   href="/dashboard/profile"
                   aria-label="Student profile"
-                  className="w-10 h-10 rounded-full bg-er-navy text-er-inverse inline-flex items-center justify-center text-xs font-bold hover:bg-er-navy-elevated transition-colors"
+                  className="w-10 h-10 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] inline-flex items-center justify-center text-xs font-bold transition-colors"
                 >
                   {userInitials}
                 </Link>

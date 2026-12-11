@@ -198,7 +198,7 @@ export default function UserDashboardContent() {
           <Link
             key={svc.label}
             href={svc.href}
-            className="min-h-[60px] px-4 rounded-er-card bg-er-surface border border-er-border shadow-[var(--shadow-card)] er-tile-lift flex items-center text-[15px] font-bold text-er-text hover:border-[var(--accent)]"
+            className="min-h-[60px] px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)]"
           >
             {svc.label}
           </Link>
@@ -277,9 +277,9 @@ export default function UserDashboardContent() {
           {loading ? (
             <p className="text-sm text-er-muted py-4">Loading recent activity...</p>
           ) : recentOps.length > 0 ? (
-            <ul className="space-y-4">
+            <ul className="divide-y divide-[var(--divider)]">
               {recentOps.map((op) => (
-                <li key={op.id} className="space-y-0.5">
+                <li key={op.id} className="py-3 first:pt-0 last:pb-0 space-y-0.5">
                   <p className="text-[14.5px] font-medium text-er-text">{getOperationTitle(op)}</p>
                   <p className="text-xs text-er-muted">
                     {formatRelativeDay(op.created_at)} · {formatShortId(op.errand_id || op.id)}
