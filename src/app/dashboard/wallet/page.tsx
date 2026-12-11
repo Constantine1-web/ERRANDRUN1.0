@@ -100,27 +100,19 @@ function WalletContent() {
       const { data: { user: authUser } } = await supabase.auth.getUser();
       if (!authUser) return;
 
-      const [walletRes, opsRes, passRes] = await Promise.all([
-        supabase
-          .from('wallets')
-          .select('balance, total_earned, total_spent')
-          .eq('user_id', authUser.id)
-          .maybeSingle(),
-        supabase
-          .from('financial_operations')
-          .select('id, operation_type, amount_kobo, status, errand_id, provider_reference, created_at')
-          .eq('user_id', authUser.id)
-          .order('created_at', { ascending: false })
-          .limit(20),
+      const [summaryRes, passRes] = await Promise.all([
+        authFetch('/api/wallet/summary').then((r) => r.json()).catch(() => null),
         authFetch('/api/subscriptions/campus-pass').then((r) => r.json()).catch(() => null),
       ]);
 
-      if (walletRes.data) {
-        setBalance(Number(walletRes.data.balance || 0));
-        setTotalEarned(Number(walletRes.data.total_earned || 0));
-        setTotalSpent(Number(walletRes.data.total_spent || 0));
+      if (summaryRes?.success && summaryRes.wallet) {
+        setBalance(Number(summaryRes.wallet.balance || 0));
+        setTotalEarned(Number(summaryRes.wallet.total_earned || 0));
+        setTotalSpent(Number(summaryRes.wallet.total_spent || 0));
+        if (Array.isArray(summaryRes.operations)) {
+          setOperations(summaryRes.operations);
+        }
       }
-      if (opsRes.data) setOperations(opsRes.data);
       if (passRes?.success && passRes.activePass) {
         setActivePass(passRes.activePass);
       }
@@ -152,6 +144,7 @@ function WalletContent() {
           if (typeof data.balance === 'number') {
             setBalance(data.balance);
           }
+          window.dispatchEvent(new Event('er-wallet-updated'));
           loadWallet();
           router.replace('/dashboard/wallet');
         } else {
@@ -178,9 +171,11 @@ function WalletContent() {
       if (data.creditedCount > 0) {
         toast.success(`Credited ${formatCurrency(data.creditedNaira)} from Paystack!`);
         if (typeof data.balance === 'number') setBalance(data.balance);
+        window.dispatchEvent(new Event('er-wallet-updated'));
         await loadWallet();
       } else {
         toast.success('Wallet is already up to date with Paystack.');
+        window.dispatchEvent(new Event('er-wallet-updated'));
         await loadWallet();
       }
     } catch (err: any) {

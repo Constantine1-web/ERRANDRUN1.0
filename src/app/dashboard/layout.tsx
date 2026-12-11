@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import { useSessionTracker } from '@/hooks/useSessionTracker';
 import toast from 'react-hot-toast';
@@ -93,13 +94,20 @@ export default function DashboardLayout({
           });
         }
 
-        const { data: wallet } = await supabase
-          .from('wallets')
-          .select('balance')
-          .eq('user_id', session.user.id)
-          .maybeSingle();
+        const walletRes = await authFetch('/api/wallet/summary')
+          .then((r) => r.json())
+          .catch(() => null);
 
-        setWalletBalance(wallet ? Number(wallet.balance || 0) : 0);
+        if (walletRes?.success && walletRes.wallet) {
+          setWalletBalance(Number(walletRes.wallet.balance || 0));
+        } else {
+          const { data: wallet } = await supabase
+            .from('wallets')
+            .select('balance')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+          setWalletBalance(wallet ? Number(wallet.balance || 0) : 0);
+        }
 
         const { count } = await supabase
           .from('notifications')
@@ -117,7 +125,21 @@ export default function DashboardLayout({
     };
 
     fetchUserAndVerify();
-  }, [router, setUser, logout]);
+
+    const onWalletUpdated = () => {
+      authFetch('/api/wallet/summary')
+        .then((r) => r.json())
+        .then((res) => {
+          if (res?.success && res.wallet) {
+            setWalletBalance(Number(res.wallet.balance || 0));
+          }
+        })
+        .catch(() => {});
+    };
+
+    window.addEventListener('er-wallet-updated', onWalletUpdated);
+    return () => window.removeEventListener('er-wallet-updated', onWalletUpdated);
+  }, [router, setUser, logout, pathname]);
 
   const handleModeSwitch = (target: ShellMode) => {
     setActiveMode(target);

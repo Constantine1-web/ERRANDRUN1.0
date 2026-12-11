@@ -84,8 +84,8 @@ export default function UserDashboardContent() {
         const { data: { user: authUser } } = await supabase.auth.getUser();
         if (!authUser) return;
 
-        const [walletRes, errandRes, opsRes] = await Promise.all([
-          supabase.from('wallets').select('balance').eq('user_id', authUser.id).maybeSingle(),
+        const [summaryRes, errandRes] = await Promise.all([
+          authFetch('/api/wallet/summary').then((r) => r.json()).catch(() => null),
           supabase
             .from('errands')
             .select('id, title, pickup_location, delivery_location, status, total_fee, created_at')
@@ -94,17 +94,15 @@ export default function UserDashboardContent() {
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle(),
-          supabase
-            .from('financial_operations')
-            .select('id, operation_type, amount_kobo, errand_id, created_at')
-            .eq('user_id', authUser.id)
-            .order('created_at', { ascending: false })
-            .limit(4),
         ]);
 
-        if (walletRes.data) setWalletBalance(Number(walletRes.data.balance || 0));
+        if (summaryRes?.success && summaryRes.wallet) {
+          setWalletBalance(Number(summaryRes.wallet.balance || 0));
+          if (Array.isArray(summaryRes.operations)) {
+            setRecentOps(summaryRes.operations.slice(0, 4));
+          }
+        }
         if (errandRes.data) setActiveErrand(errandRes.data);
-        if (opsRes.data) setRecentOps(opsRes.data);
       } catch (err) {
         console.warn('Home load warning:', err);
       } finally {

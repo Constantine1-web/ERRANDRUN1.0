@@ -54,17 +54,13 @@ function RunnerDashboardInner() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const [profileRes, walletRes, openRes, activeRes] = await Promise.all([
+      const [profileRes, summaryRes, openRes, activeRes] = await Promise.all([
         supabase
           .from('profiles')
           .select('runner_status, rating, total_errands')
           .eq('id', user.id)
           .maybeSingle(),
-        supabase
-          .from('wallets')
-          .select('balance, total_earned')
-          .eq('user_id', user.id)
-          .maybeSingle(),
+        authFetch('/api/wallet/summary').then((r) => r.json()).catch(() => null),
         supabase
           .from('errands')
           .select('id, title, pickup_location, delivery_location, total_fee, priority')
@@ -84,9 +80,9 @@ function RunnerDashboardInner() {
         setRating(Number(profileRes.data.rating || 5));
         setCompletedCount(Number(profileRes.data.total_errands || 0));
       }
-      if (walletRes.data) {
-        setAvailableBalance(Number(walletRes.data.balance || 0));
-        setTotalEarnings(Number(walletRes.data.total_earned || 0));
+      if (summaryRes?.success && summaryRes.wallet) {
+        setAvailableBalance(Number(summaryRes.wallet.balance || 0));
+        setTotalEarnings(Number(summaryRes.wallet.total_earned || 0));
       }
       if (openRes.data) setAvailableErrands(openRes.data);
       if (activeRes.data) {
