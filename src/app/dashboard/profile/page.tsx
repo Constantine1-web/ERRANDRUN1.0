@@ -29,17 +29,25 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!user?.id) return;
       try {
+        let uid = user?.id;
+        if (!uid) {
+          const { data: { user: authUser } } = await supabase.auth.getUser();
+          uid = authUser?.id;
+        }
+        if (!uid) return;
+
         const { data, error } = await supabase
           .from('profiles')
           .select('*')
-          .eq('id', user.id)
-          .single();
+          .eq('id', uid)
+          .maybeSingle();
 
         if (error) throw error;
-        setProfile(data);
-        setFormData(data);
+        if (data) {
+          setProfile(data);
+          setFormData(data);
+        }
       } catch (error: any) {
         console.warn('Failed to fetch profile:', error?.message || error);
       } finally {
@@ -48,7 +56,7 @@ export default function ProfilePage() {
     };
 
     fetchProfile();
-  }, [user]);
+  }, [user?.id]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
