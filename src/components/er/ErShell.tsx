@@ -68,15 +68,13 @@ export function ErShell({
     { label: 'Activity', href: '/dashboard/errands', matchPrefix: '/dashboard/user/errand' },
     { label: 'Wallet', href: '/dashboard/wallet' },
     { label: unreadMessages > 0 ? `Messages (${unreadMessages})` : 'Messages', href: '/dashboard/messages' },
-    { label: 'Favorites', href: '/dashboard/favorites' },
     { label: 'Help & Support', href: '/dashboard/support' },
     { label: 'Settings', href: '/dashboard/settings' },
   ];
 
   const runnerNav: NavItem[] = [
-    { label: 'Dashboard', href: '/dashboard/runner' },
-    { label: 'Available Errands', href: '/dashboard/runner/tasks' },
-    { label: 'My Tasks', href: '/dashboard/runner/track' },
+    { label: 'Available Errands', href: '/dashboard/runner' },
+    { label: 'My Errands', href: '/dashboard/runner/tasks' },
     { label: 'Earnings', href: '/dashboard/wallet' },
     { label: 'Profile', href: '/dashboard/profile' },
     { label: 'Help & Support', href: '/dashboard/support' },
@@ -88,7 +86,14 @@ export function ErShell({
     if (pathname === item.href) return true;
     if (item.matchPrefix && pathname?.startsWith(item.matchPrefix)) return true;
     if (item.href === '/dashboard/errands' && pathname?.startsWith('/dashboard/errands')) return true;
-    if (item.href === '/dashboard/runner/tasks' && pathname?.startsWith('/dashboard/runner/accepted')) return true;
+    if (
+      item.href === '/dashboard/runner/tasks' &&
+      (pathname?.startsWith('/dashboard/runner/tasks') ||
+        pathname?.startsWith('/dashboard/runner/accepted') ||
+        pathname?.startsWith('/dashboard/runner/track'))
+    ) {
+      return true;
+    }
     return false;
   };
 
@@ -191,6 +196,21 @@ export function ErShell({
                   </Link>
                 );
               })}
+              {mode === 'requester' && (
+                <Link
+                  href="/dashboard/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={[
+                    'flex items-center gap-2 min-h-[44px] px-4 rounded-er-control text-[15px]',
+                    pathname === '/dashboard/profile'
+                      ? 'bg-er-green text-er-navy font-semibold'
+                      : 'text-er-navy-muted hover:text-er-inverse font-medium',
+                  ].join(' ')}
+                >
+                  <User className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Profile &amp; Account
+                </Link>
+              )}
             </nav>
             <div className="pt-4">
               <button
@@ -269,25 +289,30 @@ export function ErShell({
                     </button>
                   </div>
 
-                  {/* Wallet Chip */}
-                  <Link
-                    href="/dashboard/wallet"
-                    aria-label="Wallet balance"
-                    className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
-                  >
-                    {walletBalance === null ? (
-                      <ErSkeleton className="h-4 w-14" />
-                    ) : (
-                      formatCurrency(walletBalance)
-                    )}
-                  </Link>
+                  {/* Wallet Chip (Runner mode only; Customer wallet lives under /dashboard/wallet) */}
+                  {mode === 'runner' && (
+                    <Link
+                      href="/dashboard/wallet"
+                      aria-label="Wallet balance"
+                      className="min-h-[40px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                    >
+                      {walletBalance === null ? (
+                        <ErSkeleton className="h-4 w-14" />
+                      ) : (
+                        formatCurrency(walletBalance)
+                      )}
+                    </Link>
+                  )}
                 </div>
 
-                {/* User Initials Avatar (always perfectly circular, never compressed) */}
+                {/* User Initials Avatar (hidden on mobile requester view; retained for runner & desktop) */}
                 <Link
                   href="/dashboard/profile"
-                  aria-label="Student profile"
-                  className="w-11 h-11 md:w-10 md:h-10 shrink-0 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] inline-flex items-center justify-center text-xs font-bold uppercase leading-none tracking-tight select-none transition-colors"
+                  aria-label={mode === 'runner' ? 'Runner profile' : 'Student profile'}
+                  className={[
+                    mode === 'requester' ? 'hidden lg:inline-flex' : 'inline-flex',
+                    'w-11 h-11 md:w-10 md:h-10 shrink-0 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] items-center justify-center text-xs font-bold uppercase leading-none tracking-tight select-none transition-colors',
+                  ].join(' ')}
                 >
                   {userInitials}
                 </Link>
@@ -295,22 +320,47 @@ export function ErShell({
             )}
           </div>
 
-          {/* Mobile Secondary Utility Row (<768px): Day/Night + Wallet Balance with full breathing room */}
+          {/* Mobile Secondary Utility Row (<768px): Day/Night + Mode Switch (or Runner Wallet Chip) */}
           {!hideTopRightControls && (
             <div className="md:hidden border-t border-[var(--border)]/60">
               <div className="max-w-[1120px] mx-auto px-3 sm:px-8 py-2 flex items-center justify-between gap-2 flex-wrap">
                 <ThemeToggle variant="segmented" />
-                <Link
-                  href="/dashboard/wallet"
-                  aria-label="Wallet balance"
-                  className="min-h-[44px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
-                >
-                  {walletBalance === null ? (
-                    <ErSkeleton className="h-4 w-14" />
-                  ) : (
-                    formatCurrency(walletBalance)
-                  )}
-                </Link>
+                {mode === 'runner' ? (
+                  <Link
+                    href="/dashboard/wallet"
+                    aria-label="Wallet balance"
+                    className="min-h-[44px] px-3.5 rounded-er-control bg-[var(--surface)] border border-[var(--border)] inline-flex items-center shrink-0 whitespace-nowrap font-mono text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                  >
+                    {walletBalance === null ? (
+                      <ErSkeleton className="h-4 w-14" />
+                    ) : (
+                      formatCurrency(walletBalance)
+                    )}
+                  </Link>
+                ) : (
+                  <div
+                    role="group"
+                    aria-label="Mode switcher"
+                    className="inline-flex items-center shrink-0 rounded-er-control border border-[var(--border)] bg-[var(--surface)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onModeSwitch('requester')}
+                      aria-pressed={mode === 'requester'}
+                      className="min-h-[36px] px-2.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 bg-[var(--seg-active-bg)] text-[var(--seg-active-text)] transition-colors"
+                    >
+                      Request
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onModeSwitch('runner')}
+                      aria-pressed={false}
+                      className="min-h-[36px] px-2.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                    >
+                      Runner
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -408,15 +458,23 @@ export function ErShell({
               </Link>
               <Link
                 href="/dashboard/runner/tasks"
-                aria-current={pathname?.startsWith('/dashboard/runner/tasks') ? 'page' : undefined}
-                className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
-                  pathname?.startsWith('/dashboard/runner/tasks')
+                aria-current={
+                  pathname?.startsWith('/dashboard/runner/tasks') ||
+                  pathname?.startsWith('/dashboard/runner/accepted') ||
+                  pathname?.startsWith('/dashboard/runner/track')
+                    ? 'page'
+                    : undefined
+                }
+                className={`min-h-[44px] px-0.5 flex flex-col items-center justify-center text-[10px] sm:text-[11px] leading-tight whitespace-nowrap transition-colors ${
+                  pathname?.startsWith('/dashboard/runner/tasks') ||
+                  pathname?.startsWith('/dashboard/runner/accepted') ||
+                  pathname?.startsWith('/dashboard/runner/track')
                     ? 'text-[var(--accent)] font-bold'
                     : 'text-er-navy-muted hover:text-er-inverse font-medium'
                 }`}
               >
                 <ListChecks className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
-                Tasks
+                My Errands
               </Link>
               <button
                 type="button"

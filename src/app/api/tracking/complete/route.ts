@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     // 1. Fetch Errand and verify runner assignment
     const { data: errand, error: fetchError } = await adminSupabase
       .from('errands')
-      .select('id, requester_id, delivery_pin, status, runner_id, runner_amount, platform_fee, total_fee, item_budget, actual_item_cost')
+      .select('id, requester_id, status, arrived_at, pin_used_at, runner_id, runner_amount, platform_fee, total_fee, item_budget, actual_item_cost')
       .eq('id', errandId)
       .eq('runner_id', runnerId)
       .single();
@@ -50,15 +50,47 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (errand.status !== 'in_progress') {
+    if (errand.status === 'completed' || errand.pin_used_at) {
       return NextResponse.json(
-        { success: false, error: `Cannot complete delivery. Current status: ${errand.status}` },
-        { status: 400 }
+        { success: false, error: 'This errand has already been verified and completed.' },
+        { status: 409 }
       );
     }
 
-    // 2. Validate PIN (safe comparison)
-    if (errand.delivery_pin !== pin) {
+    // Critical security gate: Runner arrival MUST be recorded before PIN verification / escrow release
+    if (errand.status !== 'arrived' || !errand.arrived_at) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Arrival must be confirmed before verifying delivery PIN. Current status: ${errand.status}`,
+        },
+        { status: 409 }
+      );
+    }
+
+    // 2. Fetch canonical verification PIN from server-only errand_pins
+    const { data: pinRecord } = await adminSupabase
+      .from('errand_pins')
+      .select('pin_code, used_at')
+      .eq('errand_id', errandId)
+      .maybeSingle();
+
+    if (pinRecord?.used_at) {
+      return NextResponse.json(
+        { success: false, error: 'Verification PIN has already been used.' },
+        { status: 409 }
+      );
+    }
+
+    const expectedPin = pinRecord?.pin_code;
+    if (!expectedPin) {
+      return NextResponse.json(
+        { success: false, error: 'Verification code is unavailable for this errand.' },
+        { status: 409 }
+      );
+    }
+
+    if (expectedPin !== pin) {
       return NextResponse.json(
         {
           success: false,
@@ -69,21 +101,41 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Atomically mark as completed
+    const completedAt = new Date().toISOString();
+
+    // 3. Atomically mark as completed ONLY while status === 'arrived' and pin_used_at IS NULL
     const { data: updatedErrand, error: updateError } = await adminSupabase
       .from('errands')
       .update({
         status: 'completed',
-        actual_completion_time: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        pin_used_at: completedAt,
+        actual_completion_time: completedAt,
+        updated_at: completedAt,
       })
       .eq('id', errandId)
-      .eq('status', 'in_progress')
-      .select()
-      .single();
+      .eq('runner_id', runnerId)
+      .eq('status', 'arrived')
+      .is('pin_used_at', null)
+      .select('id, requester_id, runner_amount, total_fee, item_budget, actual_item_cost')
+      .maybeSingle();
 
-    if (updateError || !updatedErrand) {
+    if (updateError) {
       return NextResponse.json({ success: false, error: 'Failed to update delivery status' }, { status: 500 });
+    }
+
+    if (!updatedErrand) {
+      return NextResponse.json(
+        { success: false, error: 'Duplicate verification rejected: errand was already settled.' },
+        { status: 409 }
+      );
+    }
+
+    if (pinRecord) {
+      await adminSupabase
+        .from('errand_pins')
+        .update({ used_at: completedAt })
+        .eq('errand_id', errandId)
+        .is('used_at', null);
     }
 
     // 4. Atomic settlement via Phase H ledger (supports Two-Bucket Escrow item reimbursement + change refund)

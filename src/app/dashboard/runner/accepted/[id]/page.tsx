@@ -42,7 +42,7 @@ export default function AcceptedMissionPage() {
 
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [phase, setPhase] = useState<'pickup' | 'delivery' | 'completed'>('pickup');
+  const [phase, setPhase] = useState<'pickup' | 'in_transit' | 'arrived' | 'completed'>('pickup');
   const [pin, setPin] = useState('');
   const [actualItemCost, setActualItemCost] = useState('');
   const [receiptPhotoUrl, setReceiptPhotoUrl] = useState('');
@@ -65,7 +65,8 @@ export default function AcceptedMissionPage() {
         setErrand(data);
         if (data.actual_item_cost) setActualItemCost(String(data.actual_item_cost));
         if (data.receipt_photo_url) setReceiptPhotoUrl(data.receipt_photo_url);
-        if (data.status === 'in_progress') setPhase('delivery');
+        if (data.status === 'in_progress') setPhase('in_transit');
+        if (data.status === 'arrived') setPhase('arrived');
         if (data.status === 'completed') setPhase('completed');
       }
       setLoading(false);
@@ -104,10 +105,33 @@ export default function AcceptedMissionPage() {
       const { error } = await supabase.from('errands').update({ status: 'in_progress' }).eq('id', errandId);
       if (error) throw error;
 
-      setPhase('delivery');
-      toast.success('Pickup confirmed. Head to dropoff.');
+      setErrand((prev) => (prev ? { ...prev, status: 'in_progress' } : prev));
+      setPhase('in_transit');
+      toast.success('Pickup confirmed. Head to drop-off and tap "I\'ve Arrived" when you get there.');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update status');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleMarkArrived = async () => {
+    if (!errandId) return;
+    setSubmitting(true);
+    try {
+      const res = await authFetch('/api/errands/arrive', {
+        method: 'POST',
+        body: JSON.stringify({ errandId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error || 'Could not confirm arrival');
+      }
+      setErrand((prev) => (prev ? { ...prev, status: 'arrived' } : prev));
+      setPhase('arrived');
+      toast.success('Arrival confirmed! Ask the customer for their 4-digit PIN.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to mark arrival');
     } finally {
       setSubmitting(false);
     }
@@ -164,8 +188,8 @@ export default function AcceptedMissionPage() {
     return (
       <ErCard padding="lg" className="text-center space-y-4">
         <p className="text-lg font-bold text-er-text">Errand not found</p>
-        <ErButton variant="secondary" onClick={() => router.push('/dashboard/runner')}>
-          Back to Dashboard
+        <ErButton variant="secondary" onClick={() => router.push('/dashboard/runner/tasks')}>
+          Back to My Errands
         </ErButton>
       </ErCard>
     );
@@ -178,12 +202,25 @@ export default function AcceptedMissionPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div className="space-y-1">
-        <Link href="/dashboard/runner" className="text-sm text-er-muted hover:text-er-text">
-          Back to Dashboard
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link href="/dashboard/runner/tasks" className="text-sm text-er-muted hover:text-er-text">
+            Back to My Errands
+          </Link>
+          {phase !== 'completed' && (
+            <Link
+              href={`/dashboard/runner/track/${errand.id}`}
+              className="text-sm font-semibold text-er-green-text hover:underline"
+            >
+              Open Live GPS
+            </Link>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-bold text-er-text">{errand.title}</h1>
-          <ErBadge status={mapErrandStatusToBadge(phase === 'completed' ? 'completed' : errand.status)} />
+          <ErBadge
+            status={mapErrandStatusToBadge(phase === 'completed' ? 'completed' : errand.status)}
+            label={phase === 'arrived' ? 'Arrived · Awaiting PIN' : undefined}
+          />
         </div>
         <p className="text-xs font-mono text-er-muted">{shortCode}</p>
       </div>
@@ -206,7 +243,7 @@ export default function AcceptedMissionPage() {
       {phase === 'pickup' && (
         <ErCard padding="lg" className="space-y-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">Stage 1 of 2</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">Stage 1 of 3</p>
             <h2 className="text-xl font-bold text-er-text mt-1">Pickup &amp; Receipt Logging</h2>
             <p className="text-sm text-er-muted mt-1">Pickup location: {errand.pickup_location}</p>
           </div>
@@ -250,14 +287,37 @@ export default function AcceptedMissionPage() {
         </ErCard>
       )}
 
-      {/* Stage 2: Delivery & 4-Digit PIN */}
-      {phase === 'delivery' && (
+      {/* Stage 2: In Transit — Confirm Arrival before PIN unlocks */}
+      {phase === 'in_transit' && (
         <ErCard padding="lg" className="space-y-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">Stage 2 of 2</p>
-            <h2 className="text-xl font-bold text-er-text mt-1">Deliver &amp; Enter 4-Digit PIN</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">Stage 2 of 3</p>
+            <h2 className="text-xl font-bold text-er-text mt-1">Head to Drop-off &amp; Confirm Arrival</h2>
             <p className="text-sm text-er-muted mt-1">Dropoff location: {errand.delivery_location}</p>
           </div>
+
+          <ErBanner variant="info">
+            The 4-digit payment verification PIN stays locked until you arrive at {errand.delivery_location} and tap &ldquo;I&apos;ve Arrived&rdquo;.
+          </ErBanner>
+
+          <ErButton variant="primary" fullWidth isLoading={submitting} onClick={handleMarkArrived}>
+            I&apos;ve Arrived at Drop-off
+          </ErButton>
+        </ErCard>
+      )}
+
+      {/* Stage 3: Arrived & 4-Digit PIN Verification */}
+      {phase === 'arrived' && (
+        <ErCard padding="lg" className="space-y-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-er-green-text">Stage 3 of 3</p>
+            <h2 className="text-xl font-bold text-er-text mt-1">Arrival Confirmed — Enter 4-Digit PIN</h2>
+            <p className="text-sm text-er-muted mt-1">Dropoff location: {errand.delivery_location}</p>
+          </div>
+
+          <ErBanner variant="highlight">
+            Arrival confirmed. Ask the customer for the 4-digit PIN displayed on their tracking screen to release escrow.
+          </ErBanner>
 
           <form onSubmit={handleVerifyPin} className="space-y-4">
             <ErFormField id="delivery-pin-input" label="Customer 4-digit PIN" required>
@@ -288,8 +348,8 @@ export default function AcceptedMissionPage() {
           <ErBanner variant="info">
             Payment has been released to your Runner wallet.
           </ErBanner>
-          <ErButton variant="primary" onClick={() => router.push('/dashboard/runner')}>
-            Return to Dashboard
+          <ErButton variant="primary" onClick={() => router.push('/dashboard/runner/tasks')}>
+            Back to My Errands
           </ErButton>
         </ErCard>
       )}

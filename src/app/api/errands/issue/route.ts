@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!['assigned', 'in_progress'].includes(errand.status)) {
+    if (!['assigned', 'in_progress', 'arrived'].includes(errand.status)) {
       return NextResponse.json(
         { success: false, error: `Cannot report issue for errand in status: ${errand.status}` },
         { status: 400 }

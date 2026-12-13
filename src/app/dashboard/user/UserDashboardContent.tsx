@@ -6,8 +6,6 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
-import { formatCurrency } from '@/utils/pricing';
-import toast from 'react-hot-toast';
 import {
   Clock,
   LayoutGrid,
@@ -18,7 +16,7 @@ import {
   Compass,
   Receipt,
 } from 'lucide-react';
-import { ErButton, ErCard, ErFormField, ErInput, ErModal, ErSkeleton, ErSkeletonListRows } from '@/components/er';
+import { ErButton, ErCard, ErInput, ErSkeleton, ErSkeletonListRows } from '@/components/er';
 
 interface ActiveErrandSummary {
   id: string;
@@ -66,16 +64,10 @@ export default function UserDashboardContent() {
   const router = useRouter();
   const { user } = useAppStore();
 
-  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [activeErrand, setActiveErrand] = useState<ActiveErrandSummary | null>(null);
   const [recentOps, setRecentOps] = useState<RecentLedgerRow[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
-
-  // Top-up modal state
-  const [isTopUpOpen, setIsTopUpOpen] = useState(false);
-  const [topUpAmount, setTopUpAmount] = useState<string>('2000');
-  const [topUpSubmitting, setTopUpSubmitting] = useState(false);
 
   useEffect(() => {
     const loadHomeData = async () => {
@@ -90,17 +82,14 @@ export default function UserDashboardContent() {
             .from('errands')
             .select('id, title, pickup_location, delivery_location, status, total_fee, created_at')
             .eq('requester_id', authUser.id)
-            .in('status', ['unassigned', 'assigned', 'in_progress'])
+            .in('status', ['unassigned', 'assigned', 'in_progress', 'arrived'])
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle(),
         ]);
 
-        if (summaryRes?.success && summaryRes.wallet) {
-          setWalletBalance(Number(summaryRes.wallet.balance || 0));
-          if (Array.isArray(summaryRes.operations)) {
-            setRecentOps(summaryRes.operations.slice(0, 4));
-          }
+        if (summaryRes?.success && Array.isArray(summaryRes.operations)) {
+          setRecentOps(summaryRes.operations.slice(0, 4));
         }
         if (errandRes.data) setActiveErrand(errandRes.data);
       } catch (err) {
@@ -119,35 +108,17 @@ export default function UserDashboardContent() {
     router.push(q ? `/dashboard/errands/new?q=${encodeURIComponent(q)}` : '/dashboard/errands/new');
   };
 
-  const handleTopUpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const numeric = Number(topUpAmount);
-    if (!numeric || numeric < 100) {
-      toast.error('Minimum top-up amount is ₦100');
-      return;
-    }
-
-    setTopUpSubmitting(true);
-    try {
-      const res = await authFetch('/api/payments', {
-        method: 'POST',
-        body: JSON.stringify({ amount: numeric }),
-      });
-      const result = await res.json();
-      if (!res.ok || !result?.data?.authorization_url) {
-        throw new Error(result?.error || 'Could not initialize Paystack checkout');
-      }
-      window.location.href = result.data.authorization_url;
-    } catch (err: any) {
-      toast.error(err?.message || 'Top-up failed');
-      setTopUpSubmitting(false);
-    }
-  };
-
   const firstName = (user?.fullName || 'Student').split(' ')[0];
 
+  const formatAmount = (kobo: number) =>
+    new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      maximumFractionDigits: 0,
+    }).format(kobo / 100);
+
   const getOperationTitle = (op: RecentLedgerRow) => {
-    const amount = formatCurrency(Number(op.amount_kobo || 0) / 100);
+    const amount = formatAmount(Number(op.amount_kobo || 0));
     switch (op.operation_type) {
       case 'RESERVATION':
         return `Errand funds reserved · ${amount}`;
@@ -164,30 +135,12 @@ export default function UserDashboardContent() {
 
   return (
     <div className="space-y-6">
-      {/* Top Greeting + Green Wallet Hero Card */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="space-y-1 min-w-0">
-          <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight break-words">
-            Welcome back, {firstName}
-          </h1>
-          <p className="text-[15px] text-er-muted">What do you need done today?</p>
-        </div>
-
-        <ErCard
-          variant="green"
-          padding="md"
-          className="flex flex-wrap items-center justify-between gap-4 w-full md:w-auto md:min-w-[300px]"
-        >
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-er-navy/80">Wallet balance</p>
-            <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-navy mt-0.5 leading-tight no-underline">
-              {formatCurrency(walletBalance)}
-            </p>
-          </div>
-          <ErButton variant="dark" size="sm" pulseOnce onClick={() => setIsTopUpOpen(true)} className="shrink-0">
-            Top up
-          </ErButton>
-        </ErCard>
+      {/* Top Greeting (Wallet balance & top-up consolidated under /dashboard/wallet) */}
+      <div className="space-y-1 min-w-0">
+        <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-er-text leading-tight break-words">
+          Welcome back, {firstName}
+        </h1>
+        <p className="text-[15px] text-er-muted">What do you need done today?</p>
       </div>
 
       {/* Search Bar */}
@@ -257,7 +210,8 @@ export default function UserDashboardContent() {
                 <div className="min-w-0">
                   <h3 className="text-[17px] font-bold text-er-text break-words">{activeErrand.title}</h3>
                   <p className="text-sm text-er-muted mt-0.5 break-words">
-                    {activeErrand.pickup_location} to {activeErrand.delivery_location} · In progress
+                    {activeErrand.pickup_location} to {activeErrand.delivery_location} ·{' '}
+                    {activeErrand.status === 'arrived' ? 'Runner arrived' : 'In progress'}
                   </p>
                 </div>
 
@@ -266,7 +220,9 @@ export default function UserDashboardContent() {
                     className="h-full bg-er-green rounded-full transition-all"
                     style={{
                       width:
-                        activeErrand.status === 'in_progress'
+                        activeErrand.status === 'arrived'
+                          ? '90%'
+                          : activeErrand.status === 'in_progress'
                           ? '65%'
                           : activeErrand.status === 'assigned'
                           ? '40%'
@@ -276,7 +232,9 @@ export default function UserDashboardContent() {
                 </div>
 
                 <p className="text-xs font-medium text-er-muted">
-                  {activeErrand.status === 'in_progress'
+                  {activeErrand.status === 'arrived'
+                    ? 'Runner has arrived at drop-off · Open details to confirm'
+                    : activeErrand.status === 'in_progress'
                     ? 'Arriving in about 8 mins'
                     : activeErrand.status === 'assigned'
                     ? 'Runner assigned and heading to pickup'
@@ -324,53 +282,6 @@ export default function UserDashboardContent() {
           )}
         </ErCard>
       </div>
-
-      {/* Top Up Modal */}
-      <ErModal
-        open={isTopUpOpen}
-        title="Top up wallet"
-        subtitle="Add funds to your campus wallet via Paystack."
-        onClose={() => setIsTopUpOpen(false)}
-      >
-        <form onSubmit={handleTopUpSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[1000, 2000, 5000, 10000].map((amt) => (
-              <ErButton
-                key={amt}
-                variant={Number(topUpAmount) === amt ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => setTopUpAmount(String(amt))}
-                className="font-mono text-xs px-2"
-              >
-                {formatCurrency(amt)}
-              </ErButton>
-            ))}
-          </div>
-
-          <ErFormField id="home-topup-amount" label="Amount (₦)" required>
-            <ErInput
-              id="home-topup-amount"
-              type="number"
-              min={100}
-              step={100}
-              mono
-              value={topUpAmount}
-              onChange={(e) => setTopUpAmount(e.target.value)}
-              placeholder="2000"
-              required
-            />
-          </ErFormField>
-
-          <div className="flex flex-col gap-2.5 pt-1">
-            <ErButton type="submit" variant="primary" fullWidth isLoading={topUpSubmitting}>
-              Continue to Paystack ({formatCurrency(Number(topUpAmount || 0))})
-            </ErButton>
-            <ErButton variant="secondary" fullWidth onClick={() => setIsTopUpOpen(false)}>
-              Cancel
-            </ErButton>
-          </div>
-        </form>
-      </ErModal>
     </div>
   );
 }

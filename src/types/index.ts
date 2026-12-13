@@ -3,7 +3,15 @@ export type UserRole = 'user' | 'runner' | 'admin';
 export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 export type TransportMethod = 'foot' | 'bicycle' | 'shuttle' | 'motorcycle';
 export type ErrandCategory = 'academic' | 'food_delivery' | 'campus_errand' | 'personal' | 'custom';
-export type ErrandStatus = 'payment_pending' | 'unassigned' | 'assigned' | 'in_progress' | 'completed' | 'cancelled' | 'disputed';
+export type ErrandStatus =
+  | 'payment_pending'
+  | 'unassigned'
+  | 'assigned'
+  | 'in_progress'
+  | 'arrived'
+  | 'completed'
+  | 'cancelled'
+  | 'disputed';
 export type ErrandPriority = 'low' | 'normal' | 'high' | 'urgent';
 export type RunnerAppStatus = 'pending' | 'approved' | 'denied';
 export type PaymentMethod = 'paystack' | 'wallet' | 'bank_transfer';
@@ -77,6 +85,8 @@ export interface Errand {
   pickup_photo_url?: string;
   estimated_completion_time?: string;
   actual_completion_time?: string;
+  arrived_at?: string | null;
+  pin_used_at?: string | null;
   notes?: string;
   created_at: string;
   updated_at: string;

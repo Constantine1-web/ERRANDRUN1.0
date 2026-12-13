@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (errand.status === 'assigned' || errand.status === 'in_progress') {
+    if (errand.status === 'assigned' || errand.status === 'in_progress' || errand.status === 'arrived') {
       return NextResponse.json(
         {
           success: false,

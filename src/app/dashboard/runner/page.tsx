@@ -72,7 +72,7 @@ function RunnerDashboardInner() {
           .from('errands')
           .select('runner_amount')
           .eq('runner_id', user.id)
-          .in('status', ['assigned', 'in_progress']),
+          .in('status', ['assigned', 'in_progress', 'arrived']),
       ]);
 
       if (profileRes.data) {
@@ -224,7 +224,7 @@ function RunnerDashboardInner() {
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-bold text-er-text">Available errands</h2>
             <Link href="/dashboard/runner/tasks" className="text-sm font-semibold text-er-green-text hover:underline">
-              See all
+              My Errands
             </Link>
           </div>
 

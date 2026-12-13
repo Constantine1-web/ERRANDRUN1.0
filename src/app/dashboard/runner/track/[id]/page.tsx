@@ -25,14 +25,33 @@ export default function RunnerTelemetryPage() {
   const router = useRouter();
   const id = params?.id as string | undefined;
 
-  const { tracking, loading: trackingLoading, errand } = useErrandTracking(id);
+  const { tracking, loading: trackingLoading } = useErrandTracking(id);
   const { currentPosition, error: gpsError } = useRunnerGPSBroadcaster(id as string, true);
 
+  const [errand, setErrand] = useState<Errand | null>(null);
   const [statusUpdate, setStatusUpdate] = useState('En route to pickup location');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [arriving, setArriving] = useState(false);
+
+  const loadErrand = async () => {
+    if (!id) return;
+    try {
+      const res = await authFetch(`/api/errands/${id}`);
+      const json = await res.json();
+      if (res.ok && json?.success && json.errand) {
+        setErrand(json.errand as Errand);
+      }
+    } catch {
+      // Ignore silent fetch errors
+    }
+  };
+
+  useEffect(() => {
+    loadErrand();
+  }, [id]);
 
   // Auto-sync form coordinates with live GPS if available
   useEffect(() => {
@@ -54,10 +73,10 @@ export default function RunnerTelemetryPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          errand_id: id,
-          status_update: statusUpdate,
-          current_location: { lat: parseFloat(lat), lng: parseFloat(lng) },
-          runner_notes: notes
+          errandId: id,
+          statusUpdate: statusUpdate,
+          currentLocation: { lat: parseFloat(lat), lng: parseFloat(lng) },
+          runnerNotes: notes
         })
       });
       const data = await res.json();
@@ -72,19 +91,42 @@ export default function RunnerTelemetryPage() {
     }
   };
 
+  const handleMarkArrived = async () => {
+    if (!id) return;
+    setArriving(true);
+    try {
+      const res = await authFetch('/api/errands/arrive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          errandId: id,
+          ...(lat && lng ? { currentLocation: { lat: parseFloat(lat), lng: parseFloat(lng) } } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json?.error || 'Could not mark arrival');
+      toast.success('Arrival recorded! Verification PIN unlocked on customer screen.');
+      await loadErrand();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to confirm arrival');
+    } finally {
+      setArriving(false);
+    }
+  };
+
   const handleComplete = () => {
     const pin = prompt('Enter the 4-digit PIN provided by the customer to securely unlock escrow:');
     if (!pin) return;
-    
+
     toast.promise(
-      authFetch('/api/errands/complete', {
+      authFetch('/api/tracking/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ errand_id: id, completion_pin: pin })
+        body: JSON.stringify({ errandId: id, pin: pin.trim() })
       }).then(async (res) => {
         const d = await res.json();
         if (!d.success) throw new Error(d.error);
-        router.push('/dashboard/runner');
+        router.push('/dashboard/runner/tasks');
       }),
       {
         loading: 'Verifying PIN & Unlocking Escrow...',
@@ -125,7 +167,8 @@ export default function RunnerTelemetryPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           <button
-            onClick={() => router.push('/dashboard/runner')}
+            onClick={() => router.push('/dashboard/runner/tasks')}
+            aria-label="Back to My Errands"
             className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -234,17 +277,35 @@ export default function RunnerTelemetryPage() {
             </form>
           </div>
 
-          {/* Complete & Dispute Fast Actions */}
+          {/* Complete & Dispute Fast Actions (Arrival-Gated PIN Release) */}
           <div className="bg-slate-50 rounded-3xl p-5 border border-slate-200 space-y-2.5">
-            <Button
-              onClick={handleComplete}
-              variant="success"
-              size="md"
-              className="w-full font-bold text-xs bg-emerald-600 hover:bg-emerald-700"
-            >
-              <KeyRound className="w-4 h-4 mr-1.5" />
-              Enter Customer PIN & Complete
-            </Button>
+            {errand?.status === 'arrived' ? (
+              <Button
+                onClick={handleComplete}
+                variant="success"
+                size="md"
+                className="w-full font-bold text-xs bg-emerald-600 hover:bg-emerald-700"
+              >
+                <KeyRound className="w-4 h-4 mr-1.5" />
+                Enter Customer PIN & Complete
+              </Button>
+            ) : errand?.status === 'completed' ? (
+              <div className="flex items-center justify-center gap-2 py-2 text-xs font-bold text-emerald-700">
+                <CheckCircle2 className="w-4 h-4" />
+                Errand Completed &amp; Settled
+              </div>
+            ) : (
+              <Button
+                onClick={handleMarkArrived}
+                variant="primary"
+                size="md"
+                isLoading={arriving}
+                className="w-full font-bold text-xs"
+              >
+                <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                I&apos;ve Arrived at Drop-off
+              </Button>
+            )}
             <Button
               onClick={handleDispute}
               variant="outline"

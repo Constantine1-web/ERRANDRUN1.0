@@ -65,6 +65,12 @@ export const RatingSchema = z.object({
   categories: z.record(z.string(), z.number()).optional(),
 });
 
+export const ArriveErrandSchema = z.object({
+  errandId: z.string().uuid('Invalid errand ID format'),
+  currentLocation: CoordinatesSchema.optional().nullable(),
+  runnerNotes: z.string().trim().max(500).optional().nullable(),
+});
+
 export const TrackingUpdateSchema = z.object({
   errandId: z.string().uuid('Invalid errand ID format'),
   statusUpdate: z.string().trim().min(2).max(100),

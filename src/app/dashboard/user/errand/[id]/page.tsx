@@ -27,6 +27,7 @@ interface RunnerInfo {
   id: string;
   full_name: string;
   phone_number?: string;
+  avatar_url?: string | null;
   rating?: number;
   total_errands?: number;
 }
@@ -63,19 +64,15 @@ export default function ErrandDetailPage() {
     const load = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase.from('errands').select('*').eq('id', id).single();
-        if (!error && data) {
-          setErrand(data as Errand);
-          if (data.runner_id) {
-            const { data: rData } = await supabase
-              .from('profiles')
-              .select('id, full_name, phone_number, rating, total_errands')
-              .eq('id', data.runner_id)
-              .maybeSingle();
-            if (rData) setRunner(rData);
-          }
-          if (data.status === 'completed') {
-            const rRes = await authFetch(`/api/ratings?errandId=${data.id}`).then((r) => r.json()).catch(() => null);
+        const res = await authFetch(`/api/errands/${id}`);
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json.errand) {
+          setErrand(json.errand as Errand);
+          if (json.runner) setRunner(json.runner as RunnerInfo);
+          if (json.errand.status === 'completed') {
+            const rRes = await authFetch(`/api/ratings?errandId=${json.errand.id}`)
+              .then((r) => r.json())
+              .catch(() => null);
             if (rRes?.success && rRes.data?.length > 0) setHasRated(true);
           }
         }
@@ -91,7 +88,22 @@ export default function ErrandDetailPage() {
     const channel = supabase
       .channel(`errand_live_${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'errands', filter: `id.eq.${id}` }, (payload) => {
-        if (payload.new) setErrand(payload.new as Errand);
+        if (payload.new && typeof payload.new === 'object') {
+          const { delivery_pin: _ignored, ...safeUpdate } = payload.new as Record<string, any>;
+          setErrand((prev) => (prev ? { ...prev, ...safeUpdate } : (safeUpdate as Errand)));
+          // Fetch server-gated details (unlocks delivery_pin only when status === 'arrived', or updates runner photo)
+          if (safeUpdate.status === 'arrived' || safeUpdate.status === 'completed' || safeUpdate.runner_id) {
+            authFetch(`/api/errands/${id}`)
+              .then((r) => r.json())
+              .then((json) => {
+                if (json?.success && json.errand) {
+                  setErrand(json.errand as Errand);
+                  if (json.runner) setRunner(json.runner as RunnerInfo);
+                }
+              })
+              .catch(() => null);
+          }
+        }
       })
       .subscribe();
 
@@ -189,7 +201,8 @@ export default function ErrandDetailPage() {
   }
 
   const shortCode = `#ER-${errand.id.slice(0, 4).toUpperCase()}`;
-  const pinDigits = (errand.delivery_pin || '----').split('').join(' ');
+  const isArrived = errand.status === 'arrived';
+  const pinDigits = isArrived && errand.delivery_pin ? errand.delivery_pin.split('').join(' ') : null;
   const itemBudget = Number(errand.item_budget || 0);
   const actualCost = Number(errand.actual_item_cost || 0);
   const changeRefund = Math.max(0, itemBudget - actualCost);
@@ -219,7 +232,10 @@ export default function ErrandDetailPage() {
             <h1 className="text-3xl sm:text-[36px] font-bold tracking-tight text-er-text leading-tight">
               {errand.title}
             </h1>
-            <ErBadge status={mapErrandStatusToBadge(errand.status)} />
+            <ErBadge
+              status={mapErrandStatusToBadge(errand.status)}
+              label={errand.status === 'arrived' ? 'Runner arrived' : undefined}
+            />
           </div>
           <p className="text-xs font-mono text-er-muted">{shortCode}</p>
         </div>
@@ -231,10 +247,15 @@ export default function ErrandDetailPage() {
         )}
       </div>
 
-      {/* Status-Specific Top Banners (Finding Runner / Cancelled / Completed) */}
+      {/* Status-Specific Top Banners (Finding Runner / Arrived / Cancelled / Completed) */}
       {errand.status === 'unassigned' && (
         <ErBanner variant="info">
           Finding your Runner — your escrow is secured and nearby verified students have been notified.
+        </ErBanner>
+      )}
+      {errand.status === 'arrived' && (
+        <ErBanner variant="highlight">
+          Your Runner has arrived at the drop-off point. Inspect your delivery first, then share the 4-digit PIN below to release escrow.
         </ErBanner>
       )}
       {errand.status === 'cancelled' && (
@@ -282,11 +303,11 @@ export default function ErrandDetailPage() {
                 <span className="font-mono text-er-muted">{runner ? 'Matched' : 'Searching'}</span>
               </li>
               <li className="flex justify-between gap-4">
-                <span className={errand.status === 'in_progress' || errand.status === 'completed' ? 'text-er-text' : 'text-er-muted'}>
+                <span className={['in_progress', 'arrived', 'completed'].includes(errand.status) ? 'text-er-text' : 'text-er-muted'}>
                   Item purchased
                 </span>
                 <span className="font-mono text-er-muted">
-                  {errand.status === 'in_progress' || errand.status === 'completed' ? 'Confirmed' : 'Pending'}
+                  {['in_progress', 'arrived', 'completed'].includes(errand.status) ? 'Confirmed' : 'Pending'}
                 </span>
               </li>
               <li className="flex justify-between gap-4">
@@ -294,7 +315,19 @@ export default function ErrandDetailPage() {
                   On the way to {errand.delivery_location}
                 </span>
                 <span className={`font-semibold ${errand.status === 'in_progress' ? 'text-er-green-text' : 'text-er-muted'}`}>
-                  {errand.status === 'in_progress' ? 'Now' : errand.status === 'completed' ? 'Done' : 'Pending'}
+                  {errand.status === 'in_progress'
+                    ? 'Now'
+                    : ['arrived', 'completed'].includes(errand.status)
+                    ? 'Done'
+                    : 'Pending'}
+                </span>
+              </li>
+              <li className="flex justify-between gap-4">
+                <span className={errand.status === 'arrived' ? 'font-bold text-er-text' : 'text-er-muted'}>
+                  Runner arrived at drop-off
+                </span>
+                <span className={`font-semibold ${errand.status === 'arrived' ? 'text-er-green-text' : 'text-er-muted'}`}>
+                  {errand.status === 'arrived' ? 'Arrived' : errand.status === 'completed' ? 'Done' : 'Pending'}
                 </span>
               </li>
               <li className="flex justify-between gap-4">
@@ -342,8 +375,8 @@ export default function ErrandDetailPage() {
 
         {/* Right Column */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Navy DELIVERY PIN Card */}
-          {errand.status !== 'cancelled' && (
+          {/* Arrival-Gated DELIVERY PIN Card */}
+          {isArrived && pinDigits ? (
             <ErCard variant="navy" padding="lg" className="space-y-4">
               <p className="text-xs font-semibold uppercase tracking-[0.08em] text-er-navy-muted">
                 DELIVERY PIN
@@ -352,13 +385,23 @@ export default function ErrandDetailPage() {
                 {pinDigits}
               </p>
               <p className="text-xs text-er-navy-muted leading-relaxed">
-                Share only when you receive your item. This releases payment.
+                Your Runner has arrived. Share this code only after receiving your item — this releases escrow payment.
               </p>
               <ErButton variant="primary" size="sm" onClick={handleCopyPin}>
                 Copy
               </ErButton>
             </ErCard>
-          )}
+          ) : ['payment_pending', 'unassigned', 'assigned', 'in_progress'].includes(errand.status) ? (
+            <ErCard padding="lg" className="space-y-2.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-er-muted">
+                ESCROW VERIFICATION PROTECTION
+              </p>
+              <p className="text-sm font-bold text-er-text">4-digit PIN hidden until Runner arrival</p>
+              <p className="text-xs text-er-muted leading-relaxed">
+                For your security, your verification code stays locked until your Runner reaches {errand.delivery_location} and confirms arrival.
+              </p>
+            </ErCard>
+          ) : null}
 
           {/* YOUR RUNNER Card */}
           <ErCard padding="lg" className="space-y-3">
@@ -367,12 +410,20 @@ export default function ErrandDetailPage() {
             </p>
             {runner ? (
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-er-navy text-er-inverse flex items-center justify-center text-sm font-bold shrink-0">
-                    {runnerInitials}
-                  </div>
-                  <div>
-                    <p className="text-[15px] font-bold text-er-text">{runner.full_name}</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  {runner.avatar_url ? (
+                    <img
+                      src={runner.avatar_url}
+                      alt={`${runner.full_name} profile`}
+                      className="w-11 h-11 rounded-full object-cover border border-er-border shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-full bg-er-navy text-er-inverse flex items-center justify-center text-sm font-bold shrink-0">
+                      {runnerInitials}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-bold text-er-text truncate">{runner.full_name}</p>
                     <p className="text-xs text-er-muted">
                       {Number(runner.rating || 5).toFixed(1)} rating · {runner.total_errands || 0} jobs
                     </p>

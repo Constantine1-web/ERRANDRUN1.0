@@ -87,7 +87,7 @@ export default function ErrandsActivityPage() {
   const filteredErrands = useMemo(() => {
     const q = search.trim().toLowerCase();
     return errands.filter((item) => {
-      if (filter === 'active' && !['payment_pending', 'unassigned', 'assigned', 'in_progress'].includes(item.status)) {
+      if (filter === 'active' && !['payment_pending', 'unassigned', 'assigned', 'in_progress', 'arrived'].includes(item.status)) {
         return false;
       }
       if (filter === 'completed' && item.status !== 'completed') return false;

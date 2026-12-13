@@ -31,9 +31,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Errand already completed' }, { status: 400 });
     }
 
-    if (!errand.runner_id || !['assigned', 'in_progress'].includes(errand.status)) {
+    if (!errand.runner_id || !['assigned', 'in_progress', 'arrived'].includes(errand.status)) {
       return NextResponse.json(
-        { success: false, error: `Only assigned/in-progress errands can be force-completed (status: ${errand.status})` },
+        { success: false, error: `Only assigned/in-progress/arrived errands can be force-completed (status: ${errand.status})` },
         { status: 400 }
       );
     }

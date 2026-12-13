@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import type { Errand } from '@/types';
 
+const SAFE_ERRAND_FIELDS =
+  'id, requester_id, runner_id, category, title, description, pickup_location, delivery_location, pickup_coordinates, delivery_coordinates, base_fee, distance_surcharge, queue_complexity_fee, weather_surge, urgency_multiplier, total_fee, platform_fee, runner_amount, item_budget, actual_item_cost, receipt_photo_url, status, priority, dropoff_photo_url, pickup_photo_url, estimated_completion_time, actual_completion_time, arrived_at, pin_used_at, notes, created_at, updated_at';
+
+function stripPin(item: Record<string, any>): Errand {
+  const { delivery_pin: _ignored, ...safe } = item;
+  return safe as Errand;
+}
+
 /**
  * Hook for real-time errand updates using Supabase Realtime
  */
@@ -22,13 +30,13 @@ export function useRealtimeErrands(userId?: string) {
         setLoading(true);
         const { data, error } = await supabase
           .from('errands')
-          .select('*')
+          .select(SAFE_ERRAND_FIELDS)
           .or(`requester_id.eq.${userId},runner_id.eq.${userId}`)
           .order('created_at', { ascending: false });
 
         if (error) throw error;
 
-        setErrands(data || []);
+        setErrands((data || []).map((row) => stripPin(row)));
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err : new Error('Failed to fetch errands'));
@@ -58,18 +66,19 @@ export function useRealtimeErrands(userId?: string) {
         (payload) => {
             setErrands((prev) => {
               const newErrands = [...prev];
-              const newItem = payload.new as Errand | null;
+              const rawNewItem = payload.new as Record<string, any> | null;
 
-              if (!newItem || typeof newItem !== 'object' || !('id' in newItem)) return prev;
+              if (!rawNewItem || typeof rawNewItem !== 'object' || !('id' in rawNewItem)) return prev;
 
-              const index = newErrands.findIndex((e) => e.id === (newItem as Errand).id);
+              const newItem = stripPin(rawNewItem);
+              const index = newErrands.findIndex((e) => e.id === newItem.id);
 
               if (index > -1) {
                 // Update existing errand
-                newErrands[index] = newItem as Errand;
+                newErrands[index] = newItem;
               } else if (payload.eventType === 'INSERT') {
                 // Add new errand
-                newErrands.unshift(newItem as Errand);
+                newErrands.unshift(newItem);
               }
 
               return newErrands;

@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       .from('errands')
       .select('id', { count: 'exact', head: true })
       .eq('runner_id', runnerId)
-      .in('status', ['assigned', 'in_progress']);
+      .in('status', ['assigned', 'in_progress', 'arrived']);
 
     if (countError) {
       console.warn('Failed to verify active errands count:', countError);

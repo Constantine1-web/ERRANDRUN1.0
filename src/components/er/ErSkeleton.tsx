@@ -65,19 +65,10 @@ export function ErSkeletonKpiGrid({ count = 4 }: { count?: 3 | 4 }) {
 export function ErSkeletonDashboardHome() {
   return (
     <div role="status" aria-label="Loading dashboard" className="space-y-6">
-      {/* Greeting + Balance Card */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="space-y-2.5">
-          <ErSkeleton className="h-10 w-72 max-w-full" />
-          <ErSkeleton className="h-4 w-48" />
-        </div>
-        <ErCard padding="md" className="w-full lg:w-[300px] flex items-center justify-between gap-4">
-          <div className="space-y-2">
-            <ErSkeleton className="h-3 w-20" />
-            <ErSkeleton className="h-8 w-28" />
-          </div>
-          <ErSkeleton className="h-10 w-20 rounded-er-control" />
-        </ErCard>
+      {/* Greeting */}
+      <div className="space-y-2.5">
+        <ErSkeleton className="h-10 w-72 max-w-full" />
+        <ErSkeleton className="h-4 w-48" />
       </div>
 
       {/* Search bar */}

@@ -125,8 +125,8 @@ export async function POST(req: NextRequest) {
       ...(itemBudget > 0 ? { item_budget: itemBudget } : {}),
       priority,
       // Stays hidden from runners until reserve_errand_funds flips it to 'unassigned'
+      // PIN is stored exclusively in server-only public.errand_pins until arrival.
       status: 'payment_pending',
-      delivery_pin: deliveryPin,
       notes: notes || null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -141,6 +141,20 @@ export async function POST(req: NextRequest) {
     if (errandError || !errand) {
       console.warn('Errand insert error:', errandError);
       return NextResponse.json({ success: false, error: 'Failed to create errand' }, { status: 500 });
+    }
+
+    // Store verification PIN in RLS-locked server-only errand_pins table
+    const { error: pinInsertError } = await adminSupabase
+      .from('errand_pins')
+      .insert({ errand_id: errand.id, pin_code: deliveryPin });
+
+    if (pinInsertError) {
+      await adminSupabase.from('errands').delete().eq('id', errand.id);
+      console.warn('Failed to store verification PIN:', pinInsertError);
+      return NextResponse.json(
+        { success: false, error: 'Failed to initialize errand verification' },
+        { status: 500 }
+      );
     }
 
     // 5. Atomic escrow hold via Phase H ledger (Student Wallet 20000 -> Reserved 21000).
