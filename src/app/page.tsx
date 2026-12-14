@@ -120,7 +120,7 @@ export default function LandingPage() {
                 UniUyo Main Campus · Verified Student Network
               </p>
 
-              <ErCard padding="md" className="space-y-3">
+              <ErCard padding="md" className="space-y-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-[15px] font-bold text-er-text">Cafeteria pickup</p>
@@ -128,10 +128,89 @@ export default function LandingPage() {
                   </div>
                   <span className="font-mono font-bold text-base text-er-text">₦800</span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-er-divider">
-                  <span className="font-semibold text-er-green-text whitespace-nowrap">• Matching</span>
-                  <span className="text-er-muted whitespace-nowrap">• In progress</span>
-                  <span className="text-er-muted whitespace-nowrap">• Delivered</span>
+
+                {/* OPay-style rolling line & ticking stage stepper */}
+                <div className="pt-3 border-t border-er-divider space-y-2.5" aria-label="Errand progress: Matching, In progress, Delivered">
+                  <div className="flex items-center px-1">
+                    {/* Node 1: Matching */}
+                    <span
+                      aria-hidden="true"
+                      className="er-opay-node-1 w-6 h-6 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] inline-flex items-center justify-center shrink-0"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5 text-[var(--accent-text)]">
+                        <path
+                          d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="er-opay-check-1"
+                        />
+                      </svg>
+                    </span>
+
+                    {/* Connector 1 */}
+                    <span
+                      aria-hidden="true"
+                      className="relative flex-1 h-[3px] mx-1.5 rounded-full bg-[var(--border)] overflow-hidden"
+                    >
+                      <span className="er-opay-line-1 absolute inset-0 rounded-full" />
+                    </span>
+
+                    {/* Node 2: In progress */}
+                    <span
+                      aria-hidden="true"
+                      className="er-opay-node-2 w-6 h-6 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] inline-flex items-center justify-center shrink-0"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5 text-[var(--accent-text)]">
+                        <path
+                          d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="er-opay-check-2"
+                        />
+                      </svg>
+                    </span>
+
+                    {/* Connector 2 */}
+                    <span
+                      aria-hidden="true"
+                      className="relative flex-1 h-[3px] mx-1.5 rounded-full bg-[var(--border)] overflow-hidden"
+                    >
+                      <span className="er-opay-line-2 absolute inset-0 rounded-full" />
+                    </span>
+
+                    {/* Node 3: Delivered */}
+                    <span
+                      aria-hidden="true"
+                      className="er-opay-node-3 w-6 h-6 rounded-full border-2 border-[var(--border)] bg-[var(--surface)] inline-flex items-center justify-center shrink-0"
+                    >
+                      <svg viewBox="0 0 16 16" fill="none" className="w-3.5 h-3.5 text-[var(--accent-text)]">
+                        <path
+                          d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="er-opay-check-3"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 text-[11px] sm:text-xs font-semibold">
+                    <span className="er-opay-label-1 text-left text-er-muted whitespace-nowrap">
+                      Matching
+                    </span>
+                    <span className="er-opay-label-2 text-center text-er-muted whitespace-nowrap">
+                      In progress
+                    </span>
+                    <span className="er-opay-label-3 text-right text-er-muted whitespace-nowrap">
+                      Delivered
+                    </span>
+                  </div>
                 </div>
               </ErCard>
             </div>

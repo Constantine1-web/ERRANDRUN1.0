@@ -176,6 +176,121 @@
     background-size: 200% 100%;
     animation: erSkeletonShimmer 1.5s ease-in-out infinite;
   }
+
+  /* ── OPay-Style Hero Errand Stepper (Roll -> Tick -> Roll -> Tick -> Roll -> Tick) ── */
+  @keyframes erOpayNode1 {
+    0%, 4% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    8% { background-color: var(--accent); border-color: var(--accent); transform: scale(1.16); box-shadow: 0 0 0 6px rgba(43, 213, 119, 0.28); }
+    13%, 91% { background-color: var(--accent); border-color: var(--accent); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    97%, 100% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+  }
+  @keyframes erOpayCheck1 {
+    0%, 7% { stroke-dashoffset: 24; opacity: 0; }
+    14%, 91% { stroke-dashoffset: 0; opacity: 1; }
+    97%, 100% { stroke-dashoffset: 24; opacity: 0; }
+  }
+  @keyframes erOpayLabel1 {
+    0%, 6% { color: var(--text-muted); }
+    10%, 91% { color: var(--link); }
+    97%, 100% { color: var(--text-muted); }
+  }
+
+  @keyframes erOpayLine1 {
+    0%, 14% { transform: scaleX(0); opacity: 1; }
+    36%, 91% { transform: scaleX(1); opacity: 1; }
+    97%, 100% { transform: scaleX(0); opacity: 0; }
+  }
+
+  @keyframes erOpayNode2 {
+    0%, 34% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    38% { background-color: var(--accent); border-color: var(--accent); transform: scale(1.16); box-shadow: 0 0 0 6px rgba(43, 213, 119, 0.28); }
+    43%, 91% { background-color: var(--accent); border-color: var(--accent); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    97%, 100% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+  }
+  @keyframes erOpayCheck2 {
+    0%, 36% { stroke-dashoffset: 24; opacity: 0; }
+    43%, 91% { stroke-dashoffset: 0; opacity: 1; }
+    97%, 100% { stroke-dashoffset: 24; opacity: 0; }
+  }
+  @keyframes erOpayLabel2 {
+    0%, 35% { color: var(--text-muted); }
+    39%, 91% { color: var(--link); }
+    97%, 100% { color: var(--text-muted); }
+  }
+
+  @keyframes erOpayLine2 {
+    0%, 43% { transform: scaleX(0); opacity: 1; }
+    65%, 91% { transform: scaleX(1); opacity: 1; }
+    97%, 100% { transform: scaleX(0); opacity: 0; }
+  }
+
+  @keyframes erOpayNode3 {
+    0%, 63% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    67% { background-color: var(--accent); border-color: var(--accent); transform: scale(1.2); box-shadow: 0 0 0 9px rgba(43, 213, 119, 0.32); }
+    74%, 91% { background-color: var(--accent); border-color: var(--accent); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+    97%, 100% { background-color: var(--surface); border-color: var(--border); transform: scale(1); box-shadow: 0 0 0 0 rgba(43, 213, 119, 0); }
+  }
+  @keyframes erOpayCheck3 {
+    0%, 65% { stroke-dashoffset: 24; opacity: 0; }
+    72%, 91% { stroke-dashoffset: 0; opacity: 1; }
+    97%, 100% { stroke-dashoffset: 24; opacity: 0; }
+  }
+  @keyframes erOpayLabel3 {
+    0%, 64% { color: var(--text-muted); }
+    68%, 91% { color: var(--link); }
+    97%, 100% { color: var(--text-muted); }
+  }
+
+  @keyframes erOpayRollGlow {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .er-opay-node-1 { animation: erOpayNode1 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .er-opay-check-1 { stroke-dasharray: 24; animation: erOpayCheck1 7.2s ease-out infinite; }
+  .er-opay-label-1 { animation: erOpayLabel1 7.2s ease-out infinite; }
+
+  .er-opay-line-1 {
+    transform-origin: left center;
+    background: linear-gradient(90deg, var(--accent) 0%, #6ef2a8 50%, var(--accent) 100%);
+    background-size: 200% 100%;
+    animation: erOpayLine1 7.2s cubic-bezier(0.4, 0, 0.2, 1) infinite, erOpayRollGlow 1.6s linear infinite;
+  }
+
+  .er-opay-node-2 { animation: erOpayNode2 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .er-opay-check-2 { stroke-dasharray: 24; animation: erOpayCheck2 7.2s ease-out infinite; }
+  .er-opay-label-2 { animation: erOpayLabel2 7.2s ease-out infinite; }
+
+  .er-opay-line-2 {
+    transform-origin: left center;
+    background: linear-gradient(90deg, var(--accent) 0%, #6ef2a8 50%, var(--accent) 100%);
+    background-size: 200% 100%;
+    animation: erOpayLine2 7.2s cubic-bezier(0.4, 0, 0.2, 1) infinite, erOpayRollGlow 1.6s linear infinite;
+  }
+
+  .er-opay-node-3 { animation: erOpayNode3 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .er-opay-check-3 { stroke-dasharray: 24; animation: erOpayCheck3 7.2s ease-out infinite; }
+  .er-opay-label-3 { animation: erOpayLabel3 7.2s ease-out infinite; }
+}
+
+/* Reduced-motion fallback: static completed stepper */
+@media (prefers-reduced-motion: reduce) {
+  .er-opay-node-1,
+  .er-opay-node-2,
+  .er-opay-node-3 {
+    background-color: var(--accent);
+    border-color: var(--accent);
+  }
+  .er-opay-line-1,
+  .er-opay-line-2 {
+    background-color: var(--accent);
+    transform: scaleX(1);
+  }
+  .er-opay-label-1,
+  .er-opay-label-2,
+  .er-opay-label-3 {
+    color: var(--link);
+  }
 }
 
 .er-skeleton {
