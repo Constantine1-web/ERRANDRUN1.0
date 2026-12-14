@@ -13,7 +13,10 @@ import {
   ErButton,
   ErCard,
   ErFilterTabs,
+  ErListingCard,
   ErSkeletonListRows,
+  mapCategoryToAccentBar,
+  mapCategoryToIllustration,
   mapErrandStatusToBadge,
 } from '@/components/er';
 
@@ -22,6 +25,7 @@ type RunnerErrandFilter = 'active' | 'completed' | 'cancelled' | 'all';
 interface RunnerErrand {
   id: string;
   title: string;
+  category?: string;
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
@@ -183,10 +187,12 @@ export default function RunnerMyErrandsPage() {
         ariaLabel="Filter my errands by status"
       />
 
-      <ErCard padding="lg" className="space-y-4">
-        {loading ? (
+      {loading ? (
+        <ErCard padding="lg">
           <ErSkeletonListRows rows={3} />
-        ) : filteredErrands.length === 0 ? (
+        </ErCard>
+      ) : filteredErrands.length === 0 ? (
+        <ErCard padding="lg">
           <div className="py-10 text-center space-y-3">
             <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
               <Briefcase className="w-5 h-5" aria-hidden="true" />
@@ -203,33 +209,33 @@ export default function RunnerMyErrandsPage() {
               </ErButton>
             </div>
           </div>
-        ) : (
-          <div className="divide-y divide-er-divider">
-            {filteredErrands.map((t) => {
-              const payout = Number(t.runner_amount || Math.round(Number(t.total_fee || 0) * 0.8));
-              const isActiveRun = ['assigned', 'in_progress', 'arrived'].includes(t.status);
-              return (
-                <div
-                  key={t.id}
-                  className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 first:pt-1 last:pb-1"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[15px] font-bold text-er-text break-words">{t.title}</p>
-                      <ErBadge
-                        status={mapErrandStatusToBadge(t.status)}
-                        label={formatRunnerStatusLabel(t.status)}
-                      />
-                    </div>
-                    <p className="text-xs text-er-muted break-words">
-                      {t.pickup_location} to {t.delivery_location}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <span className="font-mono text-base font-bold text-er-text mr-1">
+        </ErCard>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredErrands.map((t) => {
+            const payout = Number(t.runner_amount || Math.round(Number(t.total_fee || 0) * 0.8));
+            const isActiveRun = ['assigned', 'in_progress', 'arrived'].includes(t.status);
+            return (
+              <ErListingCard
+                key={t.id}
+                eyebrow={`#ER-${t.id.slice(0, 4).toUpperCase()}`}
+                title={t.title}
+                description={`${t.pickup_location} to ${t.delivery_location}`}
+                illustration={mapCategoryToIllustration(t.category, t.title)}
+                accentBar={mapCategoryToAccentBar(t.category, t.title, t.status)}
+              >
+                <div className="space-y-3 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ErBadge
+                      status={mapErrandStatusToBadge(t.status)}
+                      label={formatRunnerStatusLabel(t.status)}
+                    />
+                    <span className="font-mono text-base font-bold text-er-text">
                       {formatCurrency(payout)}
                     </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
                     <ErButton
                       variant="primary"
                       size="sm"
@@ -259,11 +265,11 @@ export default function RunnerMyErrandsPage() {
                     )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </ErCard>
+              </ErListingCard>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

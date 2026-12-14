@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     let query = adminSupabase
       .from('errands')
-      .select('id, title, pickup_location, delivery_location, total_fee, runner_amount, status, created_at, arrived_at')
+      .select('id, title, category, pickup_location, delivery_location, total_fee, runner_amount, status, created_at, arrived_at')
       .eq('runner_id', requestedRunnerId);
 
     if (statusParam === 'active') {

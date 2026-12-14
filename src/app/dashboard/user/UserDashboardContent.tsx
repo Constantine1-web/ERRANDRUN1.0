@@ -6,17 +6,17 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
+import { Compass, Receipt } from 'lucide-react';
 import {
-  Clock,
-  LayoutGrid,
-  Package,
-  Printer,
-  ShoppingBag,
-  Utensils,
-  Compass,
-  Receipt,
-} from 'lucide-react';
-import { ErButton, ErCard, ErInput, ErSkeleton, ErSkeletonListRows } from '@/components/er';
+  ErButton,
+  ErCard,
+  ErInput,
+  ErListingCard,
+  ErSkeleton,
+  ErSkeletonListRows,
+  type ErAccentBarTone,
+  type ErIllustrationName,
+} from '@/components/er';
 
 interface ActiveErrandSummary {
   id: string;
@@ -36,13 +36,19 @@ interface RecentLedgerRow {
   created_at: string;
 }
 
-const SERVICE_SHORTCUTS = [
-  { label: 'Cafeteria', href: '/dashboard/errands/new?category=food_delivery', icon: Utensils },
-  { label: 'Printing', href: '/dashboard/errands/new?category=academic', icon: Printer },
-  { label: 'Queue Wait', href: '/dashboard/errands/new?category=campus_errand', icon: Clock },
-  { label: 'Shopping', href: '/dashboard/errands/new?category=personal', icon: ShoppingBag },
-  { label: 'Deliveries', href: '/dashboard/errands/new?category=personal', icon: Package },
-  { label: 'More', href: '/dashboard/services', icon: LayoutGrid },
+const SERVICE_SHORTCUTS: {
+  label: string;
+  desc: string;
+  href: string;
+  illustration: ErIllustrationName;
+  accentBar: ErAccentBarTone;
+}[] = [
+  { label: 'Cafeteria', desc: 'Meals & drinks to your hostel', href: '/dashboard/errands/new?category=food_delivery', illustration: 'cafeteria', accentBar: 'cafeteria' },
+  { label: 'Printing', desc: 'Handouts, binding & copies', href: '/dashboard/errands/new?category=academic', illustration: 'printing', accentBar: 'printing' },
+  { label: 'Queue Wait', desc: 'Bank & clearance stand-in', href: '/dashboard/errands/new?category=campus_errand', illustration: 'queue', accentBar: 'queue' },
+  { label: 'Shopping', desc: 'Campus market & essentials', href: '/dashboard/errands/new?category=personal', illustration: 'shopping', accentBar: 'shopping' },
+  { label: 'Deliveries', desc: 'Parcels & gate pickups', href: '/dashboard/errands/new?category=personal', illustration: 'delivery', accentBar: 'delivery' },
+  { label: 'More', desc: 'All UniUyo errand types', href: '/dashboard/services', illustration: 'more', accentBar: 'more' },
 ];
 
 function formatShortId(id?: string | null): string {
@@ -157,21 +163,19 @@ export default function UserDashboardContent() {
         />
       </form>
 
-      {/* 6 Service Shortcut Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-        {SERVICE_SHORTCUTS.map((svc) => {
-          const Icon = svc.icon;
-          return (
-            <Link
-              key={svc.label}
-              href={svc.href}
-              className="min-h-[58px] px-3 sm:px-4 rounded-er-card bg-[var(--surface)] border border-[var(--border)] border-t-2 border-t-[var(--accent)] shadow-[var(--shadow-card)] er-tile-lift flex items-center gap-2 sm:gap-2.5 text-sm sm:text-[15px] font-bold text-[var(--text)] hover:border-[var(--accent)] min-w-0"
-            >
-              <Icon className="w-4 h-4 text-[var(--link)] shrink-0" aria-hidden="true" />
-              <span className="truncate">{svc.label}</span>
-            </Link>
-          );
-        })}
+      {/* 6 Illustrated Service Shortcut Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+        {SERVICE_SHORTCUTS.map((svc) => (
+          <ErListingCard
+            key={svc.label}
+            title={svc.label}
+            description={svc.desc}
+            illustration={svc.illustration}
+            accentBar={svc.accentBar}
+            href={svc.href}
+            compact
+          />
+        ))}
       </div>
 
       {/* Bottom 2-Column Grid: Your active errand + Recent activity */}

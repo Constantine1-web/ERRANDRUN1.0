@@ -15,13 +15,17 @@ import {
   ErCard,
   ErFormField,
   ErInput,
+  ErListingCard,
   ErModal,
   ErSkeletonListRows,
+  mapCategoryToAccentBar,
+  mapCategoryToIllustration,
 } from '@/components/er';
 
 interface AvailableErrand {
   id: string;
   title: string;
+  category?: string;
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
@@ -63,7 +67,7 @@ function RunnerDashboardInner() {
         authFetch('/api/wallet/summary').then((r) => r.json()).catch(() => null),
         supabase
           .from('errands')
-          .select('id, title, pickup_location, delivery_location, total_fee, priority')
+          .select('id, title, category, pickup_location, delivery_location, total_fee, priority')
           .eq('status', 'unassigned')
           .neq('requester_id', user.id)
           .order('created_at', { ascending: false })
@@ -220,7 +224,7 @@ function RunnerDashboardInner() {
       {/* Bottom 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Available Errands */}
-        <ErCard padding="lg" className="lg:col-span-8 space-y-4">
+        <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <h2 className="text-lg font-bold text-er-text">Available errands</h2>
             <Link href="/dashboard/runner/tasks" className="text-sm font-semibold text-er-green-text hover:underline">
@@ -229,32 +233,35 @@ function RunnerDashboardInner() {
           </div>
 
           {loading ? (
-            <ErSkeletonListRows rows={3} />
+            <ErCard padding="lg">
+              <ErSkeletonListRows rows={3} />
+            </ErCard>
           ) : availableErrands.length === 0 ? (
-            <p className="text-sm text-er-muted py-6">No unassigned errands available right now.</p>
+            <ErCard padding="lg">
+              <p className="text-sm text-er-muted py-6">No unassigned errands available right now.</p>
+            </ErCard>
           ) : (
-            <div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {availableErrands.map((item) => {
                 const payout = Math.round(Number(item.total_fee || 0) * 0.8);
                 return (
-                  <div
+                  <ErListingCard
                     key={item.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-5 first:pt-1 last:pb-1 border-b border-er-divider last:border-b-0"
+                    eyebrow={`#ER-${item.id.slice(0, 4).toUpperCase()}`}
+                    title={item.title}
+                    description={`${item.pickup_location} to ${item.delivery_location}`}
+                    illustration={mapCategoryToIllustration(item.category, item.title)}
+                    accentBar={mapCategoryToAccentBar(item.category, item.title)}
                   >
-                    <div className="space-y-1.5 min-w-0">
-                      <p className="text-[16px] font-bold text-er-text">{item.title}</p>
-                      <p className="text-xs sm:text-sm text-er-muted">
-                        {item.pickup_location} to {item.delivery_location}
-                      </p>
-                      {(item.priority === 'urgent' || item.priority === 'high') && (
-                        <ErBadge status="high_priority" />
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="font-mono font-bold text-lg text-er-text">
-                        {formatCurrency(payout)}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-lg text-er-text">
+                          {formatCurrency(payout)}
+                        </span>
+                        {(item.priority === 'urgent' || item.priority === 'high') && (
+                          <ErBadge status="high_priority" />
+                        )}
+                      </div>
                       <ErButton
                         variant="primary"
                         size="sm"
@@ -264,12 +271,12 @@ function RunnerDashboardInner() {
                         Accept
                       </ErButton>
                     </div>
-                  </div>
+                  </ErListingCard>
                 );
               })}
             </div>
           )}
-        </ErCard>
+        </div>
 
         {/* Your Reputation */}
         <ErCard padding="lg" className="lg:col-span-4 space-y-4">

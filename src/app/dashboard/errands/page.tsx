@@ -6,12 +6,15 @@ import { ClipboardList } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { formatCurrency } from '@/utils/pricing';
 import {
+  ErBadge,
   ErButton,
   ErCard,
   ErFilterTabs,
   ErInput,
-  ErListRow,
+  ErListingCard,
   ErSkeletonListRows,
+  mapCategoryToAccentBar,
+  mapCategoryToIllustration,
   mapErrandStatusToBadge,
 } from '@/components/er';
 
@@ -20,6 +23,7 @@ type ActivityFilter = 'all' | 'active' | 'completed' | 'cancelled';
 interface ErrandRow {
   id: string;
   title: string;
+  category?: string;
   pickup_location: string;
   delivery_location: string;
   status: string;
@@ -67,7 +71,7 @@ export default function ErrandsActivityPage() {
 
         const { data, error } = await supabase
           .from('errands')
-          .select('id, title, pickup_location, delivery_location, status, total_fee, item_budget, created_at')
+          .select('id, title, category, pickup_location, delivery_location, status, total_fee, item_budget, created_at')
           .eq('requester_id', user.id)
           .order('created_at', { ascending: false });
 
@@ -138,11 +142,13 @@ export default function ErrandsActivityPage() {
         </div>
       </div>
 
-      {/* Errands List Container */}
-      <ErCard padding="md">
-        {loading ? (
+      {/* Errands Card Listing Grid */}
+      {loading ? (
+        <ErCard padding="md">
           <ErSkeletonListRows rows={4} />
-        ) : filteredErrands.length === 0 ? (
+        </ErCard>
+      ) : filteredErrands.length === 0 ? (
+        <ErCard padding="md">
           <div className="py-12 text-center space-y-4">
             <div className="w-11 h-11 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
               <ClipboardList className="w-5 h-5" aria-hidden="true" />
@@ -157,25 +163,43 @@ export default function ErrandsActivityPage() {
               </ErButton>
             )}
           </div>
-        ) : (
-          <div>
-            {filteredErrands.map((errand) => {
-              const totalHeld = Number(errand.total_fee || 0) + Number(errand.item_budget || 0);
-              return (
-                <ErListRow
-                  key={errand.id}
-                  title={errand.title}
-                  subtitle={`${formatErrandCode(errand.id)} · ${errand.pickup_location} to ${errand.delivery_location} · ${formatActivityDate(errand.created_at)}`}
-                  badgeStatus={mapErrandStatusToBadge(errand.status)}
-                  amount={formatCurrency(totalHeld)}
-                  actionLabel="View details"
-                  onAction={() => router.push(`/dashboard/user/errand/${errand.id}`)}
-                />
-              );
-            })}
-          </div>
-        )}
-      </ErCard>
+        </ErCard>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredErrands.map((errand) => {
+            const totalHeld = Number(errand.total_fee || 0) + Number(errand.item_budget || 0);
+            return (
+              <ErListingCard
+                key={errand.id}
+                eyebrow={`${formatErrandCode(errand.id)} · ${formatActivityDate(errand.created_at)}`}
+                title={errand.title}
+                description={`${errand.pickup_location} to ${errand.delivery_location}`}
+                illustration={mapCategoryToIllustration(errand.category, errand.title)}
+                accentBar={mapCategoryToAccentBar(errand.category, errand.title, errand.status)}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ErBadge
+                      status={mapErrandStatusToBadge(errand.status)}
+                      label={errand.status === 'arrived' ? 'Runner arrived' : undefined}
+                    />
+                    <span className="font-mono font-bold text-[15px] text-er-text whitespace-nowrap">
+                      {formatCurrency(totalHeld)}
+                    </span>
+                  </div>
+                  <ErButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => router.push(`/dashboard/user/errand/${errand.id}`)}
+                  >
+                    View details
+                  </ErButton>
+                </div>
+              </ErListingCard>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

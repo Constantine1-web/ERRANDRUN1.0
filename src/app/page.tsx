@@ -2,16 +2,30 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ErButton, ErCard, Wordmark } from '@/components/er';
+import {
+  ErButton,
+  ErCard,
+  ErListingCard,
+  Wordmark,
+  type ErAccentBarTone,
+  type ErIllustrationName,
+} from '@/components/er';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
-const SERVICES = [
-  { num: '01', title: 'Cafeteria Pickup', desc: 'Meals and drinks', href: '/signup?role=user' },
-  { num: '02', title: 'Printing & Documents', desc: 'Print and deliver', href: '/signup?role=user' },
-  { num: '03', title: 'Queue Stand-in', desc: 'Bank and clearance lines', href: '/signup?role=user' },
-  { num: '04', title: 'Shopping Assistance', desc: 'From campus vendors', href: '/signup?role=user' },
-  { num: '05', title: 'Deliveries', desc: 'Parcels and pickups', href: '/signup?role=user' },
-  { num: '06', title: 'Administrative Errands', desc: 'Faculty and offices', href: '/signup?role=user' },
+const SERVICES: {
+  num: string;
+  title: string;
+  desc: string;
+  href: string;
+  illustration: ErIllustrationName;
+  accentBar: ErAccentBarTone;
+}[] = [
+  { num: '01', title: 'Cafeteria Pickup', desc: 'Hot meals and drinks delivered straight from campus cafeterias.', href: '/signup?role=user', illustration: 'cafeteria', accentBar: 'cafeteria' },
+  { num: '02', title: 'Printing & Documents', desc: 'Print handouts, bind projects, and deliver to your hostel or faculty.', href: '/signup?role=user', illustration: 'printing', accentBar: 'printing' },
+  { num: '03', title: 'Queue Stand-in', desc: 'Bank, clearance, and registration lines handled by a verified Runner.', href: '/signup?role=user', illustration: 'queue', accentBar: 'queue' },
+  { num: '04', title: 'Shopping Assistance', desc: 'Groceries and essentials from campus vendors with escrow protection.', href: '/signup?role=user', illustration: 'shopping', accentBar: 'shopping' },
+  { num: '05', title: 'Deliveries', desc: 'Fast point-to-point parcel and gate pickups across UniUyo.', href: '/signup?role=user', illustration: 'delivery', accentBar: 'delivery' },
+  { num: '06', title: 'Administrative Errands', desc: 'Faculty office drop-offs, forms, and departmental runs.', href: '/signup?role=user', illustration: 'admin', accentBar: 'admin' },
 ];
 
 export default function LandingPage() {
@@ -230,17 +244,17 @@ export default function LandingPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {SERVICES.map((svc) => (
-            <Link
+            <ErListingCard
               key={svc.num}
+              eyebrow={svc.num}
+              title={svc.title}
+              description={svc.desc}
+              illustration={svc.illustration}
+              accentBar={svc.accentBar}
               href={svc.href}
-              className="rounded-er-card bg-er-surface border border-er-border p-4 space-y-2 hover:border-[var(--accent)] transition-colors"
-            >
-              <span className="text-xs font-mono text-er-muted block">{svc.num}</span>
-              <h3 className="text-[15px] font-bold text-er-text leading-snug">{svc.title}</h3>
-              <p className="text-xs text-er-muted">{svc.desc}</p>
-            </Link>
+            />
           ))}
         </div>
       </section>
@@ -249,17 +263,23 @@ export default function LandingPage() {
       <section id="how-it-works" className="max-w-[1160px] mx-auto w-full px-5 sm:px-8 pb-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-6">
           <h2 className="text-2xl sm:text-3xl font-bold text-er-text">How it works</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {[
-              { n: '1', t: 'Post your errand', d: 'Say what you need and where it goes.' },
-              { n: '2', t: 'Get a Runner', d: 'A verified student accepts it.' },
-              { n: '3', t: 'Track and confirm', d: 'Follow it live, then share your PIN.' },
-            ].map((item) => (
-              <div key={item.n} className="pt-4 border-t-2 border-er-navy space-y-2">
-                <span className="text-2xl font-bold text-er-green-text block">{item.n}</span>
-                <h3 className="text-[15px] font-bold text-er-text">{item.t}</h3>
-                <p className="text-xs text-er-muted leading-relaxed">{item.d}</p>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {(
+              [
+                { n: 'Step 01', t: 'Post your errand', d: 'Say what you need and where it goes.', illustration: 'post', accentBar: 'cafeteria' },
+                { n: 'Step 02', t: 'Get a Runner', d: 'A verified student accepts it.', illustration: 'runner', accentBar: 'delivery' },
+                { n: 'Step 03', t: 'Track and confirm', d: 'Follow it live, then share your PIN on arrival.', illustration: 'track', accentBar: 'queue' },
+              ] as const
+            ).map((item) => (
+              <ErListingCard
+                key={item.n}
+                eyebrow={item.n}
+                title={item.t}
+                description={item.d}
+                illustration={item.illustration}
+                accentBar={item.accentBar}
+                compact
+              />
             ))}
           </div>
         </div>
