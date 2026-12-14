@@ -1,14 +1,8 @@
 export { Wordmark } from './Wordmark';
 export { ErButton, type ErButtonProps, type ErButtonVariant, type ErButtonSize } from './ErButton';
 export { ErCard, type ErCardVariant } from './ErCard';
-export { ErListingCard, type ErListingCardProps } from './ErListingCard';
-export {
-  ErCardIllustration,
-  mapCategoryToIllustration,
-  mapCategoryToAccentBar,
-  type ErIllustrationName,
-  type ErAccentBarTone,
-} from './ErCardIllustration';
+export { ErListingCard, type ErListingCardProps, type CardAccentTone } from './ErListingCard';
+export { ErMiniDrawing, type MiniDrawingName } from './ErMiniDrawing';
 export { ErBadge, mapErrandStatusToBadge, type ErBadgeStatus } from './ErBadge';
 export { ErBanner } from './ErBanner';
 export { ErFilterTabs, type FilterTabOption } from './ErFilterTabs';

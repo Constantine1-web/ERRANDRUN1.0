@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { ArrowRight, Package, Printer, Users, Utensils } from 'lucide-react';
-import { ErButton, ErCard, Wordmark } from '@/components/er';
+import { ArrowRight } from 'lucide-react';
+import { ErButton, ErListingCard, Wordmark, type CardAccentTone, type MiniDrawingName } from '@/components/er';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function RequestErrandPage() {
@@ -56,39 +56,44 @@ export default function RequestErrandPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[
             {
-              icon: Utensils,
+              eyebrow: '01 · FOOD',
+              drawing: 'cafeteria' as MiniDrawingName,
+              accent: 'emerald' as CardAccentTone,
               title: 'Cafeteria & Hot Meals',
               desc: 'Skip peak lunch queues. Your Runner picks up your meal and delivers straight to your hostel or faculty.',
             },
             {
-              icon: Printer,
+              eyebrow: '02 · ACADEMIC',
+              drawing: 'printing' as MiniDrawingName,
+              accent: 'navy' as CardAccentTone,
               title: 'Printing & Academic Runs',
               desc: 'Need handouts or past questions printed before a lecture? Dispatch a verified Runner in seconds.',
             },
             {
-              icon: Users,
+              eyebrow: '03 · QUEUE',
+              drawing: 'queue' as MiniDrawingName,
+              accent: 'amber' as CardAccentTone,
               title: 'Clearance & Admin Lines',
               desc: 'Save study hours on long campus queues by hiring a student Runner to hold your spot.',
             },
             {
-              icon: Package,
+              eyebrow: '04 · PARCELS',
+              drawing: 'delivery' as MiniDrawingName,
+              accent: 'indigo' as CardAccentTone,
               title: 'Gate & Hostel Deliveries',
               desc: 'Meet dispatch riders at the campus gate and have packages brought directly to your door.',
             },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <ErCard key={item.title} padding="lg" className="flex items-start gap-4 border-t-2 border-t-[var(--accent)]">
-                <div className="w-11 h-11 rounded-er-control bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
-                  <Icon className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <h2 className="font-bold text-base text-er-text">{item.title}</h2>
-                  <p className="text-sm text-er-muted leading-relaxed">{item.desc}</p>
-                </div>
-              </ErCard>
-            );
-          })}
+          ].map((item) => (
+            <ErListingCard
+              key={item.title}
+              eyebrow={item.eyebrow}
+              title={item.title}
+              description={item.desc}
+              drawing={item.drawing}
+              accent={item.accent}
+              padding="lg"
+            />
+          ))}
         </div>
       </main>
     </div>

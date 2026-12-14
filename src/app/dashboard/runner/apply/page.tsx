@@ -12,13 +12,9 @@ import {
   Camera,
   ArrowRight,
   ArrowLeft,
-  ChevronLeft,
-  Lock,
   Sparkles,
-  Zap
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
+import { ErButton, ErCard } from '@/components/er';
 
 export default function RunnerApplicationPage() {
   const { user, setUser } = useAppStore();
@@ -87,23 +83,22 @@ export default function RunnerApplicationPage() {
   if (!user || user.verificationStatus !== 'verified') {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-5 animate-fadeIn">
-        <div className="w-16 h-16 rounded-3xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto border border-amber-200 dark:border-amber-800">
-          <ShieldCheck className="w-8 h-8" />
+        <div className="w-16 h-16 rounded-3xl bg-er-gold-soft text-er-gold-text flex items-center justify-center mx-auto border border-er-warn-border">
+          <ShieldCheck className="w-8 h-8" aria-hidden="true" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Student Verification Required</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm mx-auto">
+        <h2 className="text-xl font-bold text-er-text">Student Verification Required</h2>
+        <p className="text-xs text-er-muted leading-relaxed max-w-sm mx-auto">
           Before applying to run errands on campus, you must complete your primary student profile verification.
         </p>
         <div className="flex flex-col gap-2 pt-2">
-          
-          <Button
+          <ErButton
             onClick={() => router.push('/dashboard/verify')}
-            variant="outline"
+            variant="secondary"
             size="lg"
             className="font-bold text-xs"
           >
-            Go to Standard Verification Page <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
+            Go to Standard Verification Page <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
+          </ErButton>
         </div>
       </div>
     );
@@ -114,19 +109,19 @@ export default function RunnerApplicationPage() {
 
       {/* ── HEADER ── */}
       <div className="text-center space-y-2">
-        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto shadow-sm">
-          <Sparkles className="w-6 h-6" />
+        <div className="w-12 h-12 rounded-2xl bg-er-green-soft text-er-green-text flex items-center justify-center mx-auto">
+          <Sparkles className="w-6 h-6" aria-hidden="true" />
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-black text-er-text tracking-tight">
           Runner Fleet Onboarding
         </h1>
-        <p className="text-xs text-slate-500 max-w-md mx-auto">
-          We verify every runner's student matriculation and live selfie to maintain trust, accountability, and safety across campus.
+        <p className="text-xs text-er-muted max-w-md mx-auto">
+          We verify every runner&apos;s student matriculation and live selfie to maintain trust, accountability, and safety across campus.
         </p>
       </div>
 
       {/* ── STEP INDICATOR ── */}
-      <div className="flex justify-between items-center bg-white p-2 rounded-2xl border border-slate-200 shadow-sm max-w-md mx-auto text-xs font-bold">
+      <div className="flex justify-between items-center bg-er-surface p-2 rounded-2xl border border-er-border shadow-[var(--shadow-card)] max-w-md mx-auto text-xs font-bold">
         {[
           { num: 1, label: 'Student ID' },
           { num: 2, label: 'Face Match' },
@@ -136,10 +131,10 @@ export default function RunnerApplicationPage() {
             key={s.num}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all ${
               step === s.num
-                ? 'bg-blue-600 text-white shadow-sm'
+                ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
                 : step > s.num
-                ? 'text-emerald-700 bg-emerald-50'
-                : 'text-slate-400'
+                ? 'text-er-green-text bg-er-green-soft'
+                : 'text-er-muted'
             }`}
           >
             {step > s.num ? <CheckCircle2 className="w-3.5 h-3.5" /> : <span>{s.num}.</span>}
@@ -150,155 +145,158 @@ export default function RunnerApplicationPage() {
 
       {/* ── STEP 1: STUDENT ID PHOTO ── */}
       {step === 1 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5 animate-fadeIn">
+        <ErCard padding="lg" className="space-y-5 animate-fadeIn">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Step 1 of 3</span>
-            <h3 className="text-lg font-bold text-slate-900">Upload University ID Card</h3>
-            <p className="text-xs text-slate-500">Ensure matric number, student photo, and expiry date are visible.</p>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-er-green-text">Step 1 of 3</span>
+            <h3 className="text-lg font-bold text-er-text">Upload University ID Card</h3>
+            <p className="text-xs text-er-muted">Ensure matric number, student photo, and expiry date are visible.</p>
           </div>
 
-          <div
+          <button
+            type="button"
             onClick={() => idInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-slate-50 hover:bg-blue-50/20 transition-all text-center"
+            className="w-full border-2 border-dashed border-er-border-strong hover:border-[var(--accent)] rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-[var(--surface-secondary)] hover:bg-er-surface-hover transition-all text-center"
           >
-            <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
-              <FileImage className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-er-green-soft text-er-green-text flex items-center justify-center">
+              <FileImage className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-900">
+              <p className="text-xs font-bold text-er-text">
                 {idPhoto ? idPhoto.name : 'Click to select or snap ID photo'}
               </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">JPEG or PNG up to 5MB</p>
+              <p className="text-[11px] text-er-muted mt-0.5">JPEG or PNG up to 5MB</p>
             </div>
-            <input
-              ref={idInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleIdUpload}
-            />
-          </div>
+          </button>
+          <input
+            ref={idInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleIdUpload}
+          />
 
-          <Button
+          <ErButton
             size="lg"
             variant="primary"
             disabled={!idPhoto}
             onClick={handleNextStep}
-            className="w-full font-bold text-xs"
+            fullWidth
+            className="text-xs"
           >
-            Continue to Face Match <ArrowRight className="w-4 h-4 ml-1.5" />
-          </Button>
-        </div>
+            Continue to Face Match <ArrowRight className="w-4 h-4 ml-1.5" aria-hidden="true" />
+          </ErButton>
+        </ErCard>
       )}
 
       {/* ── STEP 2: FACE VERIFICATION ── */}
       {step === 2 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5 animate-fadeIn">
+        <ErCard padding="lg" className="space-y-5 animate-fadeIn">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Step 2 of 3</span>
-            <h3 className="text-lg font-bold text-slate-900">Live Face Verification</h3>
-            <p className="text-xs text-slate-500">Take a clear live selfie to match your face with the student ID card.</p>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-er-green-text">Step 2 of 3</span>
+            <h3 className="text-lg font-bold text-er-text">Live Face Verification</h3>
+            <p className="text-xs text-er-muted">Take a clear live selfie to match your face with the student ID card.</p>
           </div>
 
-          <div
+          <button
+            type="button"
             onClick={() => selfieInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-slate-50 hover:bg-emerald-50/20 transition-all text-center"
+            className="w-full border-2 border-dashed border-er-border-strong hover:border-[var(--accent)] rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer bg-[var(--surface-secondary)] hover:bg-er-surface-hover transition-all text-center"
           >
-            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
-              <Camera className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-er-green-soft text-er-green-text flex items-center justify-center">
+              <Camera className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-xs font-bold text-slate-900">
+              <p className="text-xs font-bold text-er-text">
                 {selfiePhoto ? 'Photo captured! Tap to retake' : 'Open camera to take selfie'}
               </p>
-              <p className="text-[10px] text-slate-400 mt-0.5">Ensure good lighting and face camera directly</p>
+              <p className="text-[11px] text-er-muted mt-0.5">Ensure good lighting and face camera directly</p>
             </div>
-            <input
-              ref={selfieInputRef}
-              type="file"
-              accept="image/*"
-              capture="user"
-              className="hidden"
-              onChange={handleSelfieUpload}
-            />
-          </div>
+          </button>
+          <input
+            ref={selfieInputRef}
+            type="file"
+            accept="image/*"
+            capture="user"
+            className="hidden"
+            onChange={handleSelfieUpload}
+          />
 
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setStep(1)} className="font-semibold text-xs">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
-            </Button>
-            <Button
+            <ErButton variant="ghost" onClick={() => setStep(1)} className="text-xs">
+              <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" /> Back
+            </ErButton>
+            <ErButton
               size="lg"
               variant="primary"
               disabled={!selfiePhoto}
               onClick={handleNextStep}
-              className="flex-1 font-bold text-xs"
+              className="flex-1 text-xs"
             >
-              Continue to Honor Code <ArrowRight className="w-4 h-4 ml-1.5" />
-            </Button>
+              Continue to Honor Code <ArrowRight className="w-4 h-4 ml-1" aria-hidden="true" />
+            </ErButton>
           </div>
-        </div>
+        </ErCard>
       )}
 
       {/* ── STEP 3: HONOR CODE & SUBMIT ── */}
       {step === 3 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5 animate-fadeIn">
+        <ErCard padding="lg" className="space-y-5 animate-fadeIn">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Final Step</span>
-            <h3 className="text-lg font-bold text-slate-900">Campus Runner Honor Code</h3>
-            <p className="text-xs text-slate-500">Read and agree to the platform safety charter before activating.</p>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-er-green-text">Final Step</span>
+            <h3 className="text-lg font-bold text-er-text">Campus Runner Honor Code</h3>
+            <p className="text-xs text-er-muted">Read and agree to the platform safety charter before activating.</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs text-slate-600 leading-relaxed">
-            <p><strong>1. Prompt Execution:</strong> I agree to execute accepted errands promptly and honestly.</p>
-            <p><strong>2. Escrow Compliance:</strong> I will never demand off-platform cash surcharges or bypass the delivery PIN system.</p>
-            <p><strong>3. Zero Tolerance:</strong> Any theft, fraud, or harassment leads to an instant ban and referral to university security.</p>
+          <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-er-border space-y-2 text-xs text-er-muted leading-relaxed">
+            <p><strong className="text-er-text">1. Prompt Execution:</strong> I agree to execute accepted errands promptly and honestly.</p>
+            <p><strong className="text-er-text">2. Escrow Compliance:</strong> I will never demand off-platform cash surcharges or bypass the delivery PIN system.</p>
+            <p><strong className="text-er-text">3. Zero Tolerance:</strong> Any theft, fraud, or harassment leads to an instant ban and referral to university security.</p>
           </div>
 
-          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-er-border hover:bg-er-surface-hover cursor-pointer transition-colors">
             <input
               type="checkbox"
               checked={agreedToTerms}
               onChange={(e) => setAgreedToTerms(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded text-blue-600 focus:ring-blue-500"
+              className="mt-0.5 h-4 w-4 rounded accent-[var(--accent)]"
             />
-            <span className="text-xs font-bold text-slate-900">
+            <span className="text-xs font-bold text-er-text">
               I have read and solemnly agree to uphold the Campus Runner Honor Code.
             </span>
           </label>
 
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setStep(2)} className="font-semibold text-xs">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
-            </Button>
-            <Button
+            <ErButton variant="ghost" onClick={() => setStep(2)} className="text-xs">
+              <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" /> Back
+            </ErButton>
+            <ErButton
               size="lg"
               variant="primary"
               disabled={!agreedToTerms || isLoading}
               isLoading={isLoading}
               onClick={handleSubmitApplication}
-              className="flex-1 font-bold text-xs bg-emerald-600 hover:bg-emerald-700 shadow-sm"
+              className="flex-1 text-xs"
             >
               Submit Application
-            </Button>
+            </ErButton>
           </div>
-        </div>
+        </ErCard>
       )}
 
       {/* ── STEP 4: SUCCESS / PENDING REVIEW ── */}
       {step === 4 && (
-        <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-4 shadow-sm animate-scaleIn">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-8 h-8" />
+        <ErCard padding="lg" className="text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-er-green-soft text-er-green-text flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900">Application Submitted!</h2>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+          <h2 className="text-2xl font-black text-er-text">Application Submitted!</h2>
+          <p className="text-xs text-er-muted max-w-sm mx-auto leading-relaxed">
             Your student ID card and live face verification photos have been sent to our campus verification team. Approvals are typically processed in under 2 hours.
           </p>
-          <Button onClick={() => router.push('/dashboard/user')} variant="primary" className="font-bold text-xs">
+          <ErButton onClick={() => router.push('/dashboard/user')} variant="primary" className="text-xs">
             Return to Dashboard
-          </Button>
-        </div>
+          </ErButton>
+        </ErCard>
       )}
 
     </div>

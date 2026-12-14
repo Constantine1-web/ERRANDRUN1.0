@@ -15,9 +15,8 @@ import {
   ErFilterTabs,
   ErListingCard,
   ErSkeletonListRows,
-  mapCategoryToAccentBar,
-  mapCategoryToIllustration,
   mapErrandStatusToBadge,
+  type CardAccentTone,
 } from '@/components/er';
 
 type RunnerErrandFilter = 'active' | 'completed' | 'cancelled' | 'all';
@@ -25,7 +24,6 @@ type RunnerErrandFilter = 'active' | 'completed' | 'cancelled' | 'all';
 interface RunnerErrand {
   id: string;
   title: string;
-  category?: string;
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
@@ -192,22 +190,20 @@ export default function RunnerMyErrandsPage() {
           <ErSkeletonListRows rows={3} />
         </ErCard>
       ) : filteredErrands.length === 0 ? (
-        <ErCard padding="lg">
-          <div className="py-10 text-center space-y-3">
-            <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
-              <Briefcase className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <p className="text-sm font-bold text-er-text">
-              {filter === 'active' ? 'No active errands assigned' : `No ${filter} errands`}
-            </p>
-            <p className="text-xs text-er-muted">
-              Accept an errand from Available Errands to start earning.
-            </p>
-            <div className="pt-1">
-              <ErButton variant="secondary" size="sm" onClick={() => router.push('/dashboard/runner')}>
-                Browse Available Errands
-              </ErButton>
-            </div>
+        <ErCard padding="lg" className="py-10 text-center space-y-3">
+          <div className="w-10 h-10 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+            <Briefcase className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p className="text-sm font-bold text-er-text">
+            {filter === 'active' ? 'No active errands assigned' : `No ${filter} errands`}
+          </p>
+          <p className="text-xs text-er-muted">
+            Accept an errand from Available Errands to start earning.
+          </p>
+          <div className="pt-1">
+            <ErButton variant="secondary" size="sm" onClick={() => router.push('/dashboard/runner')}>
+              Browse Available Errands
+            </ErButton>
           </div>
         </ErCard>
       ) : (
@@ -215,57 +211,67 @@ export default function RunnerMyErrandsPage() {
           {filteredErrands.map((t) => {
             const payout = Number(t.runner_amount || Math.round(Number(t.total_fee || 0) * 0.8));
             const isActiveRun = ['assigned', 'in_progress', 'arrived'].includes(t.status);
+            const accent: CardAccentTone =
+              t.status === 'completed'
+                ? 'teal'
+                : t.status === 'cancelled' || t.status === 'disputed'
+                ? 'danger'
+                : t.status === 'arrived' || t.status === 'in_progress'
+                ? 'emerald'
+                : 'amber';
+
             return (
               <ErListingCard
                 key={t.id}
                 eyebrow={`#ER-${t.id.slice(0, 4).toUpperCase()}`}
                 title={t.title}
                 description={`${t.pickup_location} to ${t.delivery_location}`}
-                illustration={mapCategoryToIllustration(t.category, t.title)}
-                accentBar={mapCategoryToAccentBar(t.category, t.title, t.status)}
-              >
-                <div className="space-y-3 pt-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <ErBadge
-                      status={mapErrandStatusToBadge(t.status)}
-                      label={formatRunnerStatusLabel(t.status)}
-                    />
-                    <span className="font-mono text-base font-bold text-er-text">
-                      {formatCurrency(payout)}
-                    </span>
-                  </div>
+                drawing={isActiveRun ? 'runner' : 'shield'}
+                accent={accent}
+                footer={
+                  <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ErBadge
+                        status={mapErrandStatusToBadge(t.status)}
+                        label={formatRunnerStatusLabel(t.status)}
+                      />
+                      <span className="font-mono text-base font-bold text-er-text">
+                        {formatCurrency(payout)}
+                      </span>
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ErButton
-                      variant="primary"
-                      size="sm"
-                      onClick={() => router.push(`/dashboard/runner/accepted/${t.id}`)}
-                    >
-                      {isActiveRun ? 'Open run' : 'View details'}
-                    </ErButton>
-                    {isActiveRun && (
+                    <div className="flex flex-wrap items-center gap-2">
                       <ErButton
-                        variant="secondary"
+                        variant="primary"
                         size="sm"
-                        onClick={() => router.push(`/dashboard/runner/track/${t.id}`)}
+                        onClick={() => router.push(`/dashboard/runner/accepted/${t.id}`)}
                       >
-                        <Navigation className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
-                        Live GPS
+                        {isActiveRun ? 'Open run' : 'View details'}
                       </ErButton>
-                    )}
-                    {(t.status === 'assigned' || t.status === 'in_progress') && (
-                      <ErButton
-                        variant="danger-outline"
-                        size="sm"
-                        isLoading={actionLoading === t.id}
-                        onClick={() => decline(t.id)}
-                      >
-                        Decline
-                      </ErButton>
-                    )}
+                      {isActiveRun && (
+                        <ErButton
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => router.push(`/dashboard/runner/track/${t.id}`)}
+                        >
+                          <Navigation className="w-3.5 h-3.5 mr-1" aria-hidden="true" />
+                          Live GPS
+                        </ErButton>
+                      )}
+                      {(t.status === 'assigned' || t.status === 'in_progress') && (
+                        <ErButton
+                          variant="danger-outline"
+                          size="sm"
+                          isLoading={actionLoading === t.id}
+                          onClick={() => decline(t.id)}
+                        >
+                          Decline
+                        </ErButton>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </ErListingCard>
+                }
+              />
             );
           })}
         </div>

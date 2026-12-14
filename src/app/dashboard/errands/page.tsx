@@ -13,9 +13,9 @@ import {
   ErInput,
   ErListingCard,
   ErSkeletonListRows,
-  mapCategoryToAccentBar,
-  mapCategoryToIllustration,
   mapErrandStatusToBadge,
+  type CardAccentTone,
+  type MiniDrawingName,
 } from '@/components/er';
 
 type ActivityFilter = 'all' | 'active' | 'completed' | 'cancelled';
@@ -30,6 +30,32 @@ interface ErrandRow {
   total_fee: number;
   item_budget?: number;
   created_at: string;
+}
+
+function getErrandVisuals(category?: string, status?: string): { drawing: MiniDrawingName; accent: CardAccentTone } {
+  const accent: CardAccentTone =
+    status === 'completed'
+      ? 'teal'
+      : status === 'cancelled' || status === 'disputed'
+      ? 'danger'
+      : status === 'arrived' || status === 'in_progress'
+      ? 'emerald'
+      : 'amber';
+
+  switch (category) {
+    case 'food_delivery':
+      return { drawing: 'cafeteria', accent };
+    case 'academic':
+      return { drawing: 'printing', accent };
+    case 'campus_errand':
+      return { drawing: 'queue', accent };
+    case 'personal':
+      return { drawing: 'shopping', accent };
+    case 'custom':
+      return { drawing: 'admin', accent };
+    default:
+      return { drawing: 'delivery', accent };
+  }
 }
 
 const FILTER_OPTIONS: { value: ActivityFilter; label: string }[] = [
@@ -142,60 +168,60 @@ export default function ErrandsActivityPage() {
         </div>
       </div>
 
-      {/* Errands Card Listing Grid */}
+      {/* Errands Card Listing */}
       {loading ? (
         <ErCard padding="md">
           <ErSkeletonListRows rows={4} />
         </ErCard>
       ) : filteredErrands.length === 0 ? (
-        <ErCard padding="md">
-          <div className="py-12 text-center space-y-4">
-            <div className="w-11 h-11 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
-              <ClipboardList className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <p className="text-base font-bold text-er-text">No errands found</p>
-            <p className="text-sm text-er-muted">
-              {search ? 'Try searching with a different title or errand number.' : 'You have not posted any errands in this view yet.'}
-            </p>
-            {!search && (
-              <ErButton variant="primary" onClick={() => router.push('/dashboard/errands/new')}>
-                New errand
-              </ErButton>
-            )}
+        <ErCard padding="lg" className="py-12 text-center space-y-4">
+          <div className="w-11 h-11 rounded-er-control bg-er-done-bg text-er-muted mx-auto flex items-center justify-center">
+            <ClipboardList className="w-5 h-5" aria-hidden="true" />
           </div>
+          <p className="text-base font-bold text-er-text">No errands found</p>
+          <p className="text-sm text-er-muted">
+            {search ? 'Try searching with a different title or errand number.' : 'You have not posted any errands in this view yet.'}
+          </p>
+          {!search && (
+            <ErButton variant="primary" onClick={() => router.push('/dashboard/errands/new')}>
+              New errand
+            </ErButton>
+          )}
         </ErCard>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredErrands.map((errand) => {
             const totalHeld = Number(errand.total_fee || 0) + Number(errand.item_budget || 0);
+            const { drawing, accent } = getErrandVisuals(errand.category, errand.status);
             return (
               <ErListingCard
                 key={errand.id}
                 eyebrow={`${formatErrandCode(errand.id)} · ${formatActivityDate(errand.created_at)}`}
                 title={errand.title}
                 description={`${errand.pickup_location} to ${errand.delivery_location}`}
-                illustration={mapCategoryToIllustration(errand.category, errand.title)}
-                accentBar={mapCategoryToAccentBar(errand.category, errand.title, errand.status)}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ErBadge
-                      status={mapErrandStatusToBadge(errand.status)}
-                      label={errand.status === 'arrived' ? 'Runner arrived' : undefined}
-                    />
-                    <span className="font-mono font-bold text-[15px] text-er-text whitespace-nowrap">
-                      {formatCurrency(totalHeld)}
-                    </span>
-                  </div>
-                  <ErButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => router.push(`/dashboard/user/errand/${errand.id}`)}
-                  >
-                    View details
-                  </ErButton>
-                </div>
-              </ErListingCard>
+                drawing={drawing}
+                accent={accent}
+                footer={
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ErBadge
+                        status={mapErrandStatusToBadge(errand.status)}
+                        label={errand.status === 'arrived' ? 'Runner arrived' : undefined}
+                      />
+                      <span className="font-mono font-bold text-sm text-er-text whitespace-nowrap">
+                        {formatCurrency(totalHeld)}
+                      </span>
+                    </div>
+                    <ErButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => router.push(`/dashboard/user/errand/${errand.id}`)}
+                    >
+                      View details
+                    </ErButton>
+                  </>
+                }
+              />
             );
           })}
         </div>

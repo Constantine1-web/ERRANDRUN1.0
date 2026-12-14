@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { ArrowRight, Clock, ShieldCheck, Wallet } from 'lucide-react';
-import { ErButton, ErCard, Wordmark } from '@/components/er';
+import { ArrowRight } from 'lucide-react';
+import { ErButton, ErListingCard } from '@/components/er';
+import { Wordmark } from '@/components/er';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function BecomeARunnerPage() {
@@ -59,35 +60,32 @@ export default function BecomeARunnerPage() {
 
         {/* 3 Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <ErCard padding="lg" className="space-y-3 border-t-2 border-t-[var(--accent)]">
-            <div className="w-10 h-10 rounded-er-control bg-er-green-soft text-er-green-text flex items-center justify-center">
-              <Wallet className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h2 className="font-bold text-lg text-er-text">Guaranteed 80% Payout</h2>
-            <p className="text-sm text-er-muted leading-relaxed">
-              Every delivery fare is held in escrow upfront and released straight to your wallet the moment the requester confirms with their 4-digit PIN.
-            </p>
-          </ErCard>
+          <ErListingCard
+            eyebrow="PAYOUTS"
+            title="Guaranteed 80% Payout"
+            description="Every delivery fare is held in escrow upfront and released straight to your wallet the moment the requester confirms with their 4-digit PIN."
+            drawing="wallet"
+            accent="emerald"
+            padding="lg"
+          />
 
-          <ErCard padding="lg" className="space-y-3 border-t-2 border-t-[var(--accent)]">
-            <div className="w-10 h-10 rounded-er-control bg-er-green-soft text-er-green-text flex items-center justify-center">
-              <Clock className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h2 className="font-bold text-lg text-er-text">Your Own Schedule</h2>
-            <p className="text-sm text-er-muted leading-relaxed">
-              Switch On Duty between lectures and Offline while studying. Accept only the campus runs that match your route.
-            </p>
-          </ErCard>
+          <ErListingCard
+            eyebrow="FLEXIBILITY"
+            title="Your Own Schedule"
+            description="Switch On Duty between lectures and Offline while studying. Accept only the campus runs that match your route."
+            drawing="clock"
+            accent="navy"
+            padding="lg"
+          />
 
-          <ErCard padding="lg" className="space-y-3 border-t-2 border-t-[var(--accent)]">
-            <div className="w-10 h-10 rounded-er-control bg-er-green-soft text-er-green-text flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <h2 className="font-bold text-lg text-er-text">Verified Student Trust</h2>
-            <p className="text-sm text-er-muted leading-relaxed">
-              Every Runner verifies their UniUyo Student ID once, and every errand is pre-funded before pickup so you never chase payments.
-            </p>
-          </ErCard>
+          <ErListingCard
+            eyebrow="SAFETY"
+            title="Verified Student Trust"
+            description="Every Runner verifies their UniUyo Student ID once, and every errand is pre-funded before pickup so you never chase payments."
+            drawing="shield"
+            accent="teal"
+            padding="lg"
+          />
         </div>
       </main>
     </div>

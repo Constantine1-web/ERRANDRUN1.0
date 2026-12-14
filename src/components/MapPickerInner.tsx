@@ -17,10 +17,8 @@ import {
   BedDouble,
   GraduationCap,
   Shield,
-  Clock,
-  Sparkles
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { ErButton } from '@/components/er';
 
 // ── Fix for Leaflet default icon paths in Next.js ─────────────────────────────
 let brandIcon: any;
@@ -325,6 +323,7 @@ export default function MapPickerInner({
   initialLat,
   initialLng,
   onConfirm,
+  onSelect,
   onCancel,
   title = 'Pinpoint Campus Location',
 }: MapPickerInnerProps) {
@@ -477,20 +476,26 @@ export default function MapPickerInner({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-2 sm:p-4 animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 w-full max-w-4xl h-[92vh] max-h-[820px] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden text-slate-900 dark:text-white transition-colors">
+    <div
+      className="fixed inset-0 z-[100] backdrop-blur-sm flex flex-col items-center justify-center p-2 sm:p-4 animate-fadeIn"
+      style={{ backgroundColor: 'var(--backdrop)' }}
+    >
+      <div
+        className="bg-[var(--surface-raised)] w-full max-w-4xl h-[92vh] max-h-[820px] rounded-3xl border border-er-border flex flex-col overflow-hidden text-er-text transition-colors"
+        style={{ boxShadow: 'var(--shadow-modal)' }}
+      >
 
         {/* ── MODAL HEADER ── */}
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-white dark:bg-slate-900">
+        <div className="px-5 py-3.5 border-b border-er-divider flex items-center justify-between shrink-0 bg-[var(--surface-raised)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-er-green-soft text-er-green-text flex items-center justify-center">
               <MapPin className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-tight">
+              <h2 className="text-sm sm:text-base font-black text-er-text leading-tight">
                 {title}
               </h2>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-er-muted">
                 Click map to drop pin or pick a specific campus landmark below.
               </p>
             </div>
@@ -499,7 +504,8 @@ export default function MapPickerInner({
           <button
             type="button"
             onClick={onCancel}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Cancel"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-er-muted hover:text-er-text hover:bg-er-surface-hover transition-colors"
             title="Cancel"
           >
             <X className="w-5 h-5" />
@@ -507,10 +513,10 @@ export default function MapPickerInner({
         </div>
 
         {/* ── SEARCH & LANDMARK COMMAND BAR ── */}
-        <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2.5">
+        <div className="p-3 sm:p-4 bg-[var(--surface-secondary)] border-b border-er-divider shrink-0 space-y-2.5">
           <form onSubmit={handleSearchSubmit} className="relative flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-er-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -520,7 +526,7 @@ export default function MapPickerInner({
                   setShowDropdown(true);
                 }}
                 placeholder="Search campus spot (e.g. Engineering, Central Library, Hall 6, Cafe...)"
-                className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-11 pl-10 pr-4 rounded-xl border border-er-border-input bg-er-surface text-xs sm:text-sm font-semibold text-er-text placeholder:text-er-muted focus:outline-none focus:border-[var(--accent)]"
               />
               {searchQuery && (
                 <button
@@ -529,38 +535,39 @@ export default function MapPickerInner({
                     setSearchQuery('');
                     setShowDropdown(false);
                   }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-er-muted hover:text-er-text"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            <Button
+            <ErButton
               type="submit"
               variant="primary"
-              size="md"
-              className="font-bold text-xs shrink-0 px-4"
+              size="sm"
+              className="text-xs shrink-0 px-4"
             >
               Search
-            </Button>
+            </ErButton>
 
-            <Button
+            <ErButton
               type="button"
-              variant="outline"
-              size="md"
+              variant="secondary"
+              size="sm"
               onClick={handleGetCurrentLocation}
-              className="text-xs font-bold shrink-0 hidden sm:flex items-center gap-1.5 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+              className="text-xs shrink-0 hidden sm:inline-flex items-center gap-1.5"
               title="Locate Me"
             >
-              <Navigation className="w-3.5 h-3.5 text-blue-600" />
+              <Navigation className="w-3.5 h-3.5 text-er-green-text" />
               My GPS
-            </Button>
+            </ErButton>
 
             {/* Instant Landmark Search Dropdown */}
             {showDropdown && filteredLandmarks.length > 0 && (
-              <div className="absolute top-12 left-0 right-0 z-[600] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-                <div className="p-2 bg-slate-50 dark:bg-slate-950 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="absolute top-12 left-0 right-0 z-[600] bg-[var(--surface-raised)] border border-er-border rounded-2xl shadow-[var(--shadow-modal)] max-h-64 overflow-y-auto divide-y divide-er-divider">
+                <div className="p-2 bg-[var(--surface-secondary)] text-[10px] font-bold text-er-muted uppercase tracking-wider">
                   Verified Campus Landmarks
                 </div>
                 {filteredLandmarks.map((item) => (
@@ -568,10 +575,10 @@ export default function MapPickerInner({
                     key={item.id}
                     type="button"
                     onClick={() => selectLandmark(item)}
-                    className="w-full p-3 text-left hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
+                    className="w-full p-3 text-left hover:bg-er-surface-hover flex items-center justify-between gap-2 transition-colors"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+                      <div className="w-7 h-7 rounded-lg bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
                         {item.category === 'library' ? <BookOpen className="w-3.5 h-3.5" /> :
                          item.category === 'food' ? <Coffee className="w-3.5 h-3.5" /> :
                          item.category === 'hostel' ? <BedDouble className="w-3.5 h-3.5" /> :
@@ -579,16 +586,16 @@ export default function MapPickerInner({
                          <Building2 className="w-3.5 h-3.5" />}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                        <p className="text-xs font-bold text-er-text leading-tight">
                           {item.name}
                         </p>
-                        <p className="text-[10px] text-slate-400">
-                          {item.campus} • {item.tag}
+                        <p className="text-[11px] text-er-muted">
+                          {item.campus} · {item.tag}
                         </p>
                       </div>
                     </div>
-                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">
-                      Snap to Pin ➔
+                    <span className="text-[11px] font-bold text-er-green-text">
+                      Snap to Pin →
                     </span>
                   </button>
                 ))}
@@ -598,23 +605,23 @@ export default function MapPickerInner({
 
           {/* Quick-Pick Landmark Chips Strip */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0 mr-1 hidden sm:inline">
+            <span className="text-[10px] font-black uppercase tracking-wider text-er-muted shrink-0 mr-1 hidden sm:inline">
               Quick Snaps:
             </span>
             {[
-              { id: 'mc-gate', label: '🏛️ Main Gate', lat: 5.0385, lng: 7.9892, name: 'Main Campus Gate' },
-              { id: 'mc-lib', label: '📚 Library', lat: 5.0392, lng: 7.9880, name: 'University Central Library' },
-              { id: 'mc-eng', label: '⚙️ Engineering', lat: 5.0410, lng: 7.9865, name: 'Faculty of Engineering' },
-              { id: 'mc-cafe', label: '🍲 Cafeteria', lat: 5.0405, lng: 7.9878, name: 'Campus Central Cafeteria' },
-              { id: 'mc-hostel', label: '🛏️ Hostels (Hall 1-6)', lat: 5.0425, lng: 7.9840, name: 'Main Campus Hostels' },
-              { id: 'tc-gate', label: '📍 Town Gate (Ikpa)', lat: 5.0450, lng: 7.9220, name: 'Town Campus Gate' },
-              { id: 'tc-law', label: '⚖️ Faculty of Law', lat: 5.0445, lng: 7.9230, name: 'Faculty of Law (Town)' },
+              { id: 'mc-gate', label: 'Main Gate', lat: 5.0385, lng: 7.9892, name: 'Main Campus Gate' },
+              { id: 'mc-lib', label: 'Library', lat: 5.0392, lng: 7.9880, name: 'University Central Library' },
+              { id: 'mc-eng', label: 'Engineering', lat: 5.0410, lng: 7.9865, name: 'Faculty of Engineering' },
+              { id: 'mc-cafe', label: 'Cafeteria', lat: 5.0405, lng: 7.9878, name: 'Campus Central Cafeteria' },
+              { id: 'mc-hostel', label: 'Hostels (Hall 1-6)', lat: 5.0425, lng: 7.9840, name: 'Main Campus Hostels' },
+              { id: 'tc-gate', label: 'Town Gate (Ikpa)', lat: 5.0450, lng: 7.9220, name: 'Town Campus Gate' },
+              { id: 'tc-law', label: 'Faculty of Law', lat: 5.0445, lng: 7.9230, name: 'Faculty of Law (Town)' },
             ].map((chip) => (
               <button
                 key={chip.id}
                 type="button"
                 onClick={() => selectLandmark(chip)}
-                className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 transition-all shrink-0 whitespace-nowrap shadow-sm"
+                className="min-h-[34px] px-3 py-1 rounded-full bg-er-surface hover:bg-er-surface-hover border border-er-border text-[11px] font-bold text-er-text hover:border-[var(--accent)] transition-all shrink-0 whitespace-nowrap"
               >
                 {chip.label}
               </button>
@@ -623,14 +630,13 @@ export default function MapPickerInner({
         </div>
 
         {/* ── INTERACTIVE LEAFLET MAP (CRISP OPENSTREETMAP TILES) ── */}
-        <div className="flex-1 relative w-full bg-slate-100 dark:bg-slate-950 overflow-hidden">
+        <div className="flex-1 relative w-full bg-er-map overflow-hidden">
           <MapContainer
             center={center}
             zoom={16}
             scrollWheelZoom={true}
             style={{ height: '100%', width: '100%' }}
           >
-            {/* Standard Free OpenStreetMap Tiles — ZERO API KEY WATERMARK */}
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -642,8 +648,8 @@ export default function MapPickerInner({
           {/* Center Instruction Banner */}
           {!position && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none z-[400]">
-              <div className="bg-slate-900/90 text-white px-4 py-2 rounded-full font-bold text-xs backdrop-blur-md shadow-xl border border-slate-700 flex items-center gap-2 animate-bounce">
-                <Compass className="w-3.5 h-3.5 text-blue-400" />
+              <div className="bg-[var(--sidebar-bg)]/95 text-[var(--sidebar-text-strong)] px-4 py-2 rounded-full font-bold text-xs backdrop-blur-md shadow-xl border border-er-border flex items-center gap-2">
+                <Compass className="w-3.5 h-3.5 text-er-green" />
                 Tap anywhere on the campus map to drop pin
               </div>
             </div>
@@ -651,16 +657,16 @@ export default function MapPickerInner({
         </div>
 
         {/* ── MODAL FOOTER & CONFIRM PANEL ── */}
-        <div className="p-4 sm:p-5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 space-y-3 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
+        <div className="p-4 sm:p-5 bg-[var(--surface-raised)] border-t border-er-divider shrink-0 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-er-green-text flex items-center gap-1">
                   <MapPin className="w-3 h-3" />
-                  Definite Selected Location
+                  Selected Campus Location
                 </span>
                 {isGeocoding && (
-                  <span className="text-[10px] text-amber-500 font-bold animate-pulse">
+                  <span className="text-[11px] text-er-warn-text font-bold animate-pulse">
                     (Locking coordinates…)
                   </span>
                 )}
@@ -673,30 +679,30 @@ export default function MapPickerInner({
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder={isGeocoding ? 'Calculating campus landmark…' : 'Tap on map or pick landmark above'}
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-11 px-3.5 rounded-xl border border-er-border-input bg-[var(--surface-secondary)] text-er-text placeholder:text-er-muted font-bold text-xs sm:text-sm focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
               {position && (
-                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-[11px] font-mono text-er-muted mt-1">
                   GPS: {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
                 </p>
               )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0 pt-2 sm:pt-0">
-              <Button
+              <ErButton
                 type="button"
-                variant="outline"
+                variant="secondary"
+                size="sm"
                 onClick={onCancel}
-                className="font-semibold text-xs border-slate-300 dark:border-slate-700"
               >
                 Cancel
-              </Button>
-              <Button
+              </ErButton>
+              <ErButton
                 type="button"
-                variant="success"
-                size="lg"
+                variant="primary"
+                size="md"
                 disabled={!position || isGeocoding || !address.trim()}
                 onClick={() => {
                   if (position) {
@@ -704,11 +710,10 @@ export default function MapPickerInner({
                     if (onSelect) onSelect(position.lat, position.lng, address.trim());
                   }
                 }}
-                className="font-black text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md gap-1.5 px-6"
               >
                 <Check className="w-4 h-4" />
                 Confirm Location
-              </Button>
+              </ErButton>
             </div>
           </div>
         </div>

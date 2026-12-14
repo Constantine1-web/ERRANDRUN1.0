@@ -14,8 +14,8 @@ import {
   ErListingCard,
   ErSkeleton,
   ErSkeletonListRows,
-  type ErAccentBarTone,
-  type ErIllustrationName,
+  type CardAccentTone,
+  type MiniDrawingName,
 } from '@/components/er';
 
 interface ActiveErrandSummary {
@@ -40,15 +40,15 @@ const SERVICE_SHORTCUTS: {
   label: string;
   desc: string;
   href: string;
-  illustration: ErIllustrationName;
-  accentBar: ErAccentBarTone;
+  drawing: MiniDrawingName;
+  accent: CardAccentTone;
 }[] = [
-  { label: 'Cafeteria', desc: 'Meals & drinks to your hostel', href: '/dashboard/errands/new?category=food_delivery', illustration: 'cafeteria', accentBar: 'cafeteria' },
-  { label: 'Printing', desc: 'Handouts, binding & copies', href: '/dashboard/errands/new?category=academic', illustration: 'printing', accentBar: 'printing' },
-  { label: 'Queue Wait', desc: 'Bank & clearance stand-in', href: '/dashboard/errands/new?category=campus_errand', illustration: 'queue', accentBar: 'queue' },
-  { label: 'Shopping', desc: 'Campus market & essentials', href: '/dashboard/errands/new?category=personal', illustration: 'shopping', accentBar: 'shopping' },
-  { label: 'Deliveries', desc: 'Parcels & gate pickups', href: '/dashboard/errands/new?category=personal', illustration: 'delivery', accentBar: 'delivery' },
-  { label: 'More', desc: 'All UniUyo errand types', href: '/dashboard/services', illustration: 'more', accentBar: 'more' },
+  { label: 'Cafeteria', desc: 'Meals & drinks', href: '/dashboard/errands/new?category=food_delivery', drawing: 'cafeteria', accent: 'emerald' },
+  { label: 'Printing', desc: 'Docs & handouts', href: '/dashboard/errands/new?category=academic', drawing: 'printing', accent: 'navy' },
+  { label: 'Queue Wait', desc: 'Line stand-in', href: '/dashboard/errands/new?category=campus_errand', drawing: 'queue', accent: 'amber' },
+  { label: 'Shopping', desc: 'Campus stores', href: '/dashboard/errands/new?category=personal', drawing: 'shopping', accent: 'teal' },
+  { label: 'Deliveries', desc: 'Gate & hostel', href: '/dashboard/errands/new?category=personal', drawing: 'delivery', accent: 'indigo' },
+  { label: 'More', desc: 'All categories', href: '/dashboard/services', drawing: 'more', accent: 'coral' },
 ];
 
 function formatShortId(id?: string | null): string {
@@ -163,17 +163,17 @@ export default function UserDashboardContent() {
         />
       </form>
 
-      {/* 6 Illustrated Service Shortcut Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+      {/* 6 Service Shortcut Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {SERVICE_SHORTCUTS.map((svc) => (
           <ErListingCard
             key={svc.label}
             title={svc.label}
             description={svc.desc}
-            illustration={svc.illustration}
-            accentBar={svc.accentBar}
+            drawing={svc.drawing}
+            accent={svc.accent}
             href={svc.href}
-            compact
+            padding="sm"
           />
         ))}
       </div>

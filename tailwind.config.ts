@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 import defaultTheme from 'tailwindcss/defaultTheme';
 
 const config = {
-  darkMode: ['class'],
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
@@ -29,8 +29,11 @@ const config = {
           'green-banner': 'var(--er-green-banner-text)',
           bg: 'var(--er-bg)',
           surface: 'var(--er-surface)',
+          'surface-secondary': 'var(--er-surface-secondary)',
           'surface-hover': 'var(--er-surface-hover)',
+          'surface-raised': 'var(--er-surface-raised)',
           border: 'var(--er-border)',
+          'border-strong': 'var(--er-border-strong)',
           'border-input': 'var(--er-border-input)',
           divider: 'var(--er-divider)',
           map: 'var(--er-map-bg)',

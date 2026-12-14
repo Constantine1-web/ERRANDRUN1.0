@@ -5,25 +5,19 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: var(--page-bg);
+    --foreground: var(--text);
     --canvas: var(--er-bg);
-    --canvas-subtle: var(--er-done-bg);
+    --canvas-subtle: var(--surface-secondary);
     --surface-card: var(--er-surface);
     --border-subtle: var(--er-border);
     --text-primary: var(--er-text);
     --text-secondary: var(--er-text-muted);
+    color-scheme: light;
   }
 
-  .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --canvas: #0B0F17;
-    --canvas-subtle: #121824;
-    --surface-card: #151D2A;
-    --border-subtle: #1E293B;
-    --text-primary: #F8FAFC;
-    --text-secondary: #94A3B8;
+  [data-theme='dark'] {
+    color-scheme: dark;
   }
 
   html {
@@ -80,9 +74,9 @@
     color: var(--er-navy);
   }
 
-  .dark ::selection {
-    background-color: #1E3A8A;
-    color: #BFDBFE;
+  [data-theme='dark'] ::selection {
+    background-color: #164E35;
+    color: #F4F8FC;
   }
 }
 
@@ -307,13 +301,7 @@
   }
 
   .glass-surface {
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-
-  .dark .glass-surface {
-    background: rgba(18, 24, 36, 0.85);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }

@@ -20,6 +20,7 @@ import {
   ErCard,
   ErFilterTabs,
   ErInput,
+  ErListingCard,
   ErModal,
   ErSkeleton,
   ErSkeletonAdminOverview,
@@ -645,26 +646,41 @@ export default function AdminDashboard() {
                     </p>
                   </ErCard>
 
-                  <ErCard padding="md">
-                    <p className="text-xs font-medium text-er-muted">Active errands</p>
-                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                  <ErListingCard
+                    eyebrow="OPERATIONS"
+                    title="Active errands"
+                    drawing="runner"
+                    accent="emerald"
+                    padding="md"
+                  >
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text">
                       {loadingStats ? <ErSkeleton className="h-8 w-16" /> : (stats?.activeCount ?? 0)}
                     </p>
-                  </ErCard>
+                  </ErListingCard>
 
-                  <ErCard padding="md">
-                    <p className="text-xs font-medium text-er-muted">Pending verifications</p>
-                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                  <ErListingCard
+                    eyebrow="TRUST & ID"
+                    title="Pending verifications"
+                    drawing="shield"
+                    accent="amber"
+                    padding="md"
+                  >
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text">
                       {loadingStats ? <ErSkeleton className="h-8 w-16" /> : (stats?.pendingApplications ?? pendingApps.length)}
                     </p>
-                  </ErCard>
+                  </ErListingCard>
 
-                  <ErCard padding="md">
-                    <p className="text-xs font-medium text-er-muted">Open reports</p>
-                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text mt-2">
+                  <ErListingCard
+                    eyebrow="SUPPORT"
+                    title="Open reports"
+                    drawing="clock"
+                    accent="coral"
+                    padding="md"
+                  >
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-text">
                       {loadingDisputes ? <ErSkeleton className="h-8 w-16" /> : openDisputes.length}
                     </p>
-                  </ErCard>
+                  </ErListingCard>
                 </div>
 
                 {/* Runner verification queue */}

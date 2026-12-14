@@ -73,7 +73,7 @@ export default function LiveErrandRadarInner({ pickup, dropoff, runnerPosition }
   const center: [number, number] = [pickup.lat, pickup.lng];
 
   return (
-    <div className="w-full h-full min-h-[400px] rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm relative z-0">
+    <div className="w-full h-full min-h-[400px] rounded-er-card overflow-hidden border border-er-border bg-er-map shadow-[var(--shadow-card)] relative z-0">
       <MapContainer 
         center={center} 
         zoom={13} 

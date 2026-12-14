@@ -75,15 +75,10 @@ export function ErSkeletonDashboardHome() {
       <ErSkeleton className="h-12 w-full rounded-er-control" />
 
       {/* 6 Service Tiles */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <ErCard key={i} padding="sm" className="h-[126px] rounded-[18px] flex flex-col justify-between">
-            <div className="flex items-start justify-between gap-3">
-              <ErSkeleton className="h-4 w-24" />
-              <ErSkeleton className="h-8 w-8 rounded-full shrink-0" />
-            </div>
-            <ErSkeleton className="h-3 w-36 max-w-full" />
-            <ErSkeleton className="h-1.5 w-full rounded-full" />
+          <ErCard key={i} padding="md" className="h-[74px] flex items-center">
+            <ErSkeleton className="h-4 w-20" />
           </ErCard>
         ))}
       </div>

@@ -14,6 +14,7 @@ import {
   ErCard,
   ErFormField,
   ErInput,
+  ErListingCard,
   ErModal,
   ErSkeletonKpiGrid,
   ErSkeletonListRows,
@@ -319,19 +320,29 @@ function WalletContent() {
           </p>
         </ErCard>
 
-        <ErCard padding="lg">
-          <p className="text-xs font-medium text-er-muted">Total Career Earnings</p>
-          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text mt-2">
+        <ErListingCard
+          eyebrow="LIFETIME"
+          title="Total Career Earnings"
+          drawing="runner"
+          accent="emerald"
+          padding="lg"
+        >
+          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text">
             {formatCurrency(totalEarned)}
           </p>
-        </ErCard>
+        </ErListingCard>
 
-        <ErCard padding="lg">
-          <p className="text-xs font-medium text-er-muted">Total Dispatched / Spent</p>
-          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text mt-2">
+        <ErListingCard
+          eyebrow="SPENDING"
+          title="Total Dispatched / Spent"
+          drawing="wallet"
+          accent="navy"
+          padding="lg"
+        >
+          <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-text">
             {formatCurrency(totalSpent)}
           </p>
-        </ErCard>
+        </ErListingCard>
       </div>
 
       {/* Payout Bank Account Linking & Verification */}

@@ -37,7 +37,7 @@ function getVariantClasses(variant: ErButtonVariant, active?: boolean): string {
     case 'primary':
       return 'bg-er-green text-er-navy hover:bg-er-green-hover border border-transparent';
     case 'dark':
-      return 'bg-er-navy text-er-inverse hover:bg-er-navy-elevated border border-transparent';
+      return 'bg-[#0C1A2B] text-white hover:bg-[#14263C] border border-[var(--border-strong)]';
     case 'secondary':
       return 'bg-er-surface text-er-text border border-er-border-input hover:bg-er-surface-hover';
     case 'warning':

@@ -14,11 +14,11 @@ export function CenteredPageLoader({
   subtext = 'Connecting to campus grid…',
 }: CenteredPageLoaderProps) {
   return (
-    <div className="fixed inset-0 z-[150] flex flex-col items-center justify-center p-4 bg-slate-50/90 dark:bg-[#0B0F17]/90 backdrop-blur-md transition-colors">
+    <div className="fixed inset-0 z-[150] flex flex-col items-center justify-center p-4 bg-[var(--page-bg)]/95 backdrop-blur-md transition-colors">
       <div className="relative flex flex-col items-center justify-center">
         {/* Animated Concentric Glowing Radar Rings */}
         <motion.div
-          className="absolute w-44 h-44 rounded-full border border-blue-500/20 dark:border-blue-400/20 pointer-events-none"
+          className="absolute w-44 h-44 rounded-full border border-[var(--border-strong)]/40 pointer-events-none"
           animate={{
             scale: [0.8, 1.4, 0.8],
             opacity: [0.2, 0.6, 0.2],
@@ -30,7 +30,7 @@ export function CenteredPageLoader({
           }}
         />
         <motion.div
-          className="absolute w-32 h-32 rounded-full border border-emerald-500/25 dark:border-emerald-400/25 pointer-events-none"
+          className="absolute w-32 h-32 rounded-full border border-[var(--accent)]/35 pointer-events-none"
           animate={{
             scale: [1, 1.25, 1],
             opacity: [0.3, 0.8, 0.3],
@@ -68,22 +68,22 @@ export function CenteredPageLoader({
           transition={{ delay: 0.1 }}
           className="text-center mt-5 space-y-1.5"
         >
-          <h2 className="text-xl sm:text-2xl font-black tracking-wider text-slate-900 dark:text-white uppercase">
+          <h2 className="text-xl sm:text-2xl font-black tracking-wider text-er-text uppercase">
             {text}
           </h2>
 
           <div className="flex items-center justify-center gap-1.5">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold text-er-muted">
               {subtext}
             </span>
             <span className="flex gap-1 items-center ml-1">
               <motion.span
-                className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]"
                 animate={{ opacity: [0.3, 1, 0.3] }}
                 transition={{ duration: 1, repeat: Infinity, delay: 0 }}
               />
               <motion.span
-                className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]"
                 animate={{ opacity: [0.3, 1, 0.3] }}
                 transition={{ duration: 1, repeat: Infinity, delay: 0.2 }}
               />
