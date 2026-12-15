@@ -19,11 +19,12 @@ export async function GET(request: NextRequest) {
   const timeout = setTimeout(() => controller.abort(), 4500);
 
   try {
-    // Biased around UniUyo Main Campus (5.0398, 7.9875) and Uyo metro
+    // Biased + bounded around Uyo / UniUyo, Akwa Ibom, Nigeria (minLon,minLat,maxLon,maxLat)
     const photonUrl = new URL('https://photon.komoot.io/api/');
-    photonUrl.searchParams.set('q', `${q} Uyo`);
+    photonUrl.searchParams.set('q', q);
     photonUrl.searchParams.set('lat', '5.0398');
     photonUrl.searchParams.set('lon', '7.9875');
+    photonUrl.searchParams.set('bbox', '7.75,4.85,8.15,5.20');
     photonUrl.searchParams.set('limit', '6');
     photonUrl.searchParams.set('lang', 'en');
 
