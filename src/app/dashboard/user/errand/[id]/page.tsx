@@ -37,7 +37,15 @@ export default function ErrandDetailPage() {
   const router = useRouter();
   const id = params?.id as string | undefined;
 
-  const { runnerPosition } = useErrandRadar(id || '');
+  const [persistedRunnerLoc, setPersistedRunnerLoc] = useState<{ lat: number; lng: number } | null>(null);
+  const [persistedUpdatedAt, setPersistedUpdatedAt] = useState<number | null>(null);
+  const [trackingLogs, setTrackingLogs] = useState<any[]>([]);
+
+  const { runnerPosition, lastUpdatedAt, isLive } = useErrandRadar(
+    id || '',
+    persistedRunnerLoc,
+    persistedUpdatedAt,
+  );
   const [errand, setErrand] = useState<Errand | null>(null);
   const [runner, setRunner] = useState<RunnerInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,6 +77,24 @@ export default function ErrandDetailPage() {
         if (res.ok && json?.success && json.errand) {
           setErrand(json.errand as Errand);
           if (json.runner) setRunner(json.runner as RunnerInfo);
+          if (Array.isArray(json.tracking)) {
+            setTrackingLogs(json.tracking);
+            const latestWithLoc = json.tracking.find(
+              (t: any) =>
+                t?.current_location &&
+                typeof t.current_location.lat === 'number' &&
+                typeof t.current_location.lng === 'number',
+            );
+            if (latestWithLoc) {
+              setPersistedRunnerLoc({
+                lat: latestWithLoc.current_location.lat,
+                lng: latestWithLoc.current_location.lng,
+              });
+              setPersistedUpdatedAt(
+                latestWithLoc.timestamp ? new Date(latestWithLoc.timestamp).getTime() : Date.now(),
+              );
+            }
+          }
           if (json.errand.status === 'completed') {
             const rRes = await authFetch(`/api/ratings?errandId=${json.errand.id}`)
               .then((r) => r.json())
@@ -274,21 +300,59 @@ export default function ErrandDetailPage() {
         {/* Left Column */}
         <div className="lg:col-span-7 space-y-5">
           {/* Map */}
-          <div className="h-[260px] rounded-er-card overflow-hidden border border-er-border bg-er-map relative">
+          <div className="h-[280px] sm:h-[320px] rounded-er-card overflow-hidden border border-er-border bg-er-map relative">
             {errand.pickup_coordinates && errand.delivery_coordinates ? (
               <LiveErrandRadar
                 pickup={errand.pickup_coordinates}
                 dropoff={errand.delivery_coordinates}
                 runnerPosition={runnerPosition || undefined}
+                status={errand.status}
+                lastUpdatedAt={lastUpdatedAt}
+                pickupLabel={errand.pickup_location}
+                dropoffLabel={errand.delivery_location}
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center relative">
-                <div className="absolute inset-y-0 left-1/3 w-2.5 bg-er-surface" aria-hidden="true" />
-                <div className="absolute inset-x-0 top-1/2 h-2.5 bg-er-surface" aria-hidden="true" />
-                <span className="relative z-10 w-4 h-4 rounded-full bg-er-green border-2 border-er-navy" />
+              <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center gap-2">
+                <p className="text-sm font-semibold text-er-text">
+                  {errand.pickup_location} → {errand.delivery_location}
+                </p>
+                <p className="text-xs text-er-muted">
+                  {runnerPosition
+                    ? `Runner GPS active (${runnerPosition.lat.toFixed(4)}, ${runnerPosition.lng.toFixed(4)})`
+                    : 'No GPS coordinates pinned for pickup/drop-off on this request.'}
+                </p>
               </div>
             )}
           </div>
+
+          {trackingLogs.filter((t) => t?.status_update && t.status_update !== 'GPS location ping').length > 0 && (
+            <ErCard padding="md" className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-er-text">Runner Checkpoints</h2>
+                {isLive && (
+                  <span className="text-[11px] font-semibold text-er-green-text">● Live GPS connected</span>
+                )}
+              </div>
+              <div className="divide-y divide-er-divider max-h-40 overflow-y-auto text-xs">
+                {trackingLogs
+                  .filter((t) => t?.status_update && t.status_update !== 'GPS location ping')
+                  .slice(0, 6)
+                  .map((log: any) => (
+                    <div key={log.id} className="py-2 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-er-text">{log.status_update}</p>
+                        {log.runner_notes && (
+                          <p className="text-er-muted mt-0.5">{log.runner_notes}</p>
+                        )}
+                      </div>
+                      <span suppressHydrationWarning className="font-mono text-[11px] text-er-muted shrink-0">
+                        {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </ErCard>
+          )}
 
           {/* Live Status Card */}
           <ErCard padding="lg" className="space-y-4">

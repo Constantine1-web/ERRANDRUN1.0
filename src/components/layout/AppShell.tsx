@@ -21,11 +21,11 @@ import { supabase } from '@/lib/supabaseClient';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const { user, profile, clearSession } = useAppStore();
+  const { user, logout } = useAppStore();
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    clearSession();
+    logout();
     window.location.href = '/';
   };
 
@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/dashboard/profile', label: 'Profile', icon: User },
   ];
 
-  if (profile?.role === 'admin') {
+  if (user?.role === 'admin') {
     navItems.push({ href: '/dashboard/admin', label: 'Admin Panel', icon: ShieldAlert });
   }
 

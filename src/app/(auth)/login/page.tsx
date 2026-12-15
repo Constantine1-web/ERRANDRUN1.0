@@ -1,8 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import {
+  isSafeRelativePath,
+  normalizeLoginIntent,
+  resolvePostAuthRoute,
+  type LoginIntent,
+} from '@/lib/roleRedirect';
 import toast from 'react-hot-toast';
 import {
   ErAuthSplit,
@@ -11,9 +18,18 @@ import {
   ErFormField,
   ErInput,
   ErModal,
+  ErSkeletonFormCard,
 } from '@/components/er';
 
-export default function LoginPage() {
+function LoginFormContent() {
+  const searchParams = useSearchParams();
+  const initialIntent = normalizeLoginIntent(
+    searchParams.get('intent') || searchParams.get('role'),
+  );
+  const explicitNextParam = searchParams.get('next');
+  const safeNext = isSafeRelativePath(explicitNextParam) ? explicitNextParam : null;
+
+  const [loginIntent, setLoginIntent] = useState<LoginIntent>(initialIntent);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -40,13 +56,46 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (error) throw error;
-      toast.success('Signed in successfully');
-      window.location.href = '/dashboard/user';
+
+      let profileRole: string | null = null;
+      let verificationStatus: string | null = null;
+
+      if (authData.user?.id) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role, verification_status')
+          .eq('id', authData.user.id)
+          .maybeSingle();
+
+        if (profile) {
+          profileRole = profile.role ?? null;
+          verificationStatus = profile.verification_status ?? null;
+        }
+      }
+
+      const meta = (authData.user?.user_metadata || {}) as Record<string, any>;
+      const intendedRole = (meta.intended_role || meta.role || null) as string | null;
+
+      const { destination, requiresRunnerVerification } = resolvePostAuthRoute({
+        profileRole,
+        verificationStatus,
+        intendedRole,
+        preferredIntent: loginIntent,
+        explicitNext: safeNext,
+      });
+
+      if (requiresRunnerVerification) {
+        toast.success('Signed in — complete Runner ID verification to accept errands.');
+      } else {
+        toast.success('Signed in successfully');
+      }
+
+      window.location.href = destination;
     } catch (err: any) {
       toast.error(err?.message || 'Sign in failed', { id: 'login-error' });
       setLoading(false);
@@ -56,9 +105,17 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
+      const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+      if (loginIntent !== 'auto') {
+        callbackUrl.searchParams.set('intent', loginIntent);
+      }
+      if (safeNext) {
+        callbackUrl.searchParams.set('next', safeNext);
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
+        options: { redirectTo: callbackUrl.toString() },
       });
       if (error) throw error;
     } catch (err: any) {
@@ -105,85 +162,128 @@ export default function LoginPage() {
       description="Verified student Runners. Escrow-protected payments. Delivery confirmed with a 4-digit PIN."
     >
       <div className="space-y-6">
-          <div className="space-y-1.5">
-            <h2 className="text-3xl font-bold text-er-text tracking-tight">Sign in</h2>
-            <p className="text-sm text-er-muted">Use your student account to continue.</p>
-          </div>
+        <div className="space-y-1.5">
+          <h2 className="text-3xl font-bold text-er-text tracking-tight">Sign in</h2>
+          <p className="text-sm text-er-muted">Use your student account to continue.</p>
+        </div>
 
-          <form onSubmit={handlePasswordLogin} className="space-y-4">
-            <ErFormField id="login-email" label="Email Address" required>
-              <ErInput
-                id="login-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="student@uniuyo.edu.ng"
-                required
-              />
-            </ErFormField>
-
-            <ErFormField
-              id="login-password"
-              label="Password"
-              required
-              labelRight={
+        {/* Role destination preference (Auto uses saved profile role cleanly) */}
+        <div className="space-y-1.5">
+          <span className="block text-xs font-semibold text-er-muted">Sign in destination</span>
+          <div
+            role="radiogroup"
+            aria-label="Sign in destination"
+            className="grid grid-cols-3 rounded-er-control border border-er-border-input bg-er-surface overflow-hidden"
+          >
+            {(
+              [
+                { value: 'auto', label: 'Auto' },
+                { value: 'user', label: 'Requester' },
+                { value: 'runner', label: 'Runner' },
+              ] as const
+            ).map((option) => {
+              const checked = loginIntent === option.value;
+              return (
                 <button
+                  key={option.value}
                   type="button"
-                  onClick={() => {
-                    setForgotEmail(email);
-                    setForgotSubmitted(false);
-                    setShowForgotModal(true);
-                  }}
-                  className="text-xs font-semibold text-er-green-text underline"
+                  role="radio"
+                  aria-checked={checked}
+                  onClick={() => setLoginIntent(option.value)}
+                  className={`min-h-[40px] text-xs font-semibold transition-colors ${
+                    checked
+                      ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]'
+                      : 'text-er-text hover:bg-er-surface-hover'
+                  }`}
                 >
-                  Forgot password?
+                  {option.label}
                 </button>
-              }
-            >
-              <div className="relative">
-                <ErInput
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="pr-16"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </ErFormField>
-
-            <ErButton type="submit" variant="primary" fullWidth isLoading={loading}>
-              Sign In to Account
-            </ErButton>
-          </form>
-
-          <div className="flex items-center gap-3 text-xs text-er-muted">
-            <span className="h-px flex-1 bg-er-border" />
-            <span>Or continue with</span>
-            <span className="h-px flex-1 bg-er-border" />
+              );
+            })}
           </div>
-
-          <ErButton variant="secondary" fullWidth disabled={loading} onClick={handleGoogleLogin}>
-            Google
-          </ErButton>
-
-          <p className="text-center text-sm text-er-muted">
-            New here?{' '}
-            <Link href="/signup" className="font-semibold text-er-green-text underline">
-              Create student account
-            </Link>
+          <p className="text-[11px] text-er-muted">
+            {loginIntent === 'auto'
+              ? 'Automatically routes you to your Requester or Runner dashboard.'
+              : loginIntent === 'runner'
+              ? 'Takes verified Runners straight to Runner mode (or ID verification if pending).'
+              : 'Opens the Requester side so you can post and track errands.'}
           </p>
         </div>
 
-      {/* Reset Password Modal (PDF 2 Page 4) */}
+        <form onSubmit={handlePasswordLogin} className="space-y-4">
+          <ErFormField id="login-email" label="Email Address" required>
+            <ErInput
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="student@uniuyo.edu.ng"
+              required
+            />
+          </ErFormField>
+
+          <ErFormField
+            id="login-password"
+            label="Password"
+            required
+            labelRight={
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotSubmitted(false);
+                  setShowForgotModal(true);
+                }}
+                className="text-xs font-semibold text-er-green-text underline"
+              >
+                Forgot password?
+              </button>
+            }
+          >
+            <div className="relative">
+              <ErInput
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="pr-16"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </ErFormField>
+
+          <ErButton type="submit" variant="primary" fullWidth isLoading={loading}>
+            Sign In to Account
+          </ErButton>
+        </form>
+
+        <div className="flex items-center gap-3 text-xs text-er-muted">
+          <span className="h-px flex-1 bg-er-border" />
+          <span>Or continue with</span>
+          <span className="h-px flex-1 bg-er-border" />
+        </div>
+
+        <ErButton variant="secondary" fullWidth disabled={loading} onClick={handleGoogleLogin}>
+          Google
+        </ErButton>
+
+        <p className="text-center text-sm text-er-muted">
+          New here?{' '}
+          <Link href="/signup" className="font-semibold text-er-green-text underline">
+            Create student account
+          </Link>
+        </p>
+      </div>
+
+      {/* Reset Password Modal */}
       <ErModal
         open={showForgotModal}
         title="Reset your password"
@@ -231,5 +331,21 @@ export default function LoginPage() {
         )}
       </ErModal>
     </ErAuthSplit>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-er-bg p-6">
+          <div className="w-full max-w-[440px]">
+            <ErSkeletonFormCard fields={3} />
+          </div>
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

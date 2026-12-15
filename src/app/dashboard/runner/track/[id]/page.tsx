@@ -6,17 +6,15 @@ import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import toast from 'react-hot-toast';
 import { useErrandTracking } from '@/hooks/useRealtimeErrands';
-import { useRunnerGPSBroadcaster } from '@/hooks/useLiveTracking';
+import { useActiveRunnerGPS } from '@/components/tracking/ActiveErrandGPSManager';
 import { LiveErrandRadar } from '@/components/maps/LiveErrandRadar';
 import {
   Send,
   CheckCircle2,
-  AlertTriangle,
   ChevronLeft,
   KeyRound,
-  Compass
 } from 'lucide-react';
-import { ErBadge, ErButton, ErCard, ErInput, ErSelect } from '@/components/er';
+import { ErBadge, ErButton, ErCard, ErFormField, ErInput, ErModal, ErSelect, ErTextarea } from '@/components/er';
 import type { Errand } from '@/types';
 
 export default function RunnerTelemetryPage() {
@@ -25,15 +23,23 @@ export default function RunnerTelemetryPage() {
   const id = params?.id as string | undefined;
 
   const { tracking, loading: trackingLoading } = useErrandTracking(id);
-  const { currentPosition, error: gpsError } = useRunnerGPSBroadcaster(id as string, true);
+  const { currentPosition, gpsError, lastPingAt, refreshActiveErrands } = useActiveRunnerGPS();
 
   const [errand, setErrand] = useState<Errand | null>(null);
-  const [statusUpdate, setStatusUpdate] = useState('En route to pickup location');
+  const [statusUpdate, setStatusUpdate] = useState('Runner en route to pickup');
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [arriving, setArriving] = useState(false);
+
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinValue, setPinValue] = useState('');
+  const [verifyingPin, setVerifyingPin] = useState(false);
+
+  const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState('');
+  const [filingDispute, setFilingDispute] = useState(false);
 
   const loadErrand = async () => {
     if (!id) return;
@@ -106,6 +112,7 @@ export default function RunnerTelemetryPage() {
       if (!res.ok || !json.success) throw new Error(json?.error || 'Could not mark arrival');
       toast.success('Arrival recorded! Verification PIN unlocked on customer screen.');
       await loadErrand();
+      await refreshActiveErrands();
     } catch (err: any) {
       toast.error(err?.message || 'Failed to confirm arrival');
     } finally {
@@ -113,48 +120,58 @@ export default function RunnerTelemetryPage() {
     }
   };
 
-  const handleComplete = () => {
-    const pin = prompt('Enter the 4-digit PIN provided by the customer to securely unlock escrow:');
-    if (!pin) return;
+  const handleCompleteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || pinValue.trim().length !== 4) {
+      toast.error('Enter the exact 4-digit PIN from the customer.');
+      return;
+    }
 
-    toast.promise(
-      authFetch('/api/tracking/complete', {
+    setVerifyingPin(true);
+    try {
+      const res = await authFetch('/api/tracking/complete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ errandId: id, pin: pin.trim() })
-      }).then(async (res) => {
-        const d = await res.json();
-        if (!d.success) throw new Error(d.error);
-        router.push('/dashboard/runner/tasks');
-      }),
-      {
-        loading: 'Verifying PIN & Unlocking Escrow...',
-        success: 'Errand Completed! Escrow unlocked.',
-        error: (e) => e.message || 'Failed to complete errand'
-      }
-    );
+        body: JSON.stringify({ errandId: id, pin: pinValue.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d?.error || 'Failed to complete errand');
+      toast.success('Errand Completed! Escrow unlocked.');
+      setPinModalOpen(false);
+      await refreshActiveErrands();
+      router.push('/dashboard/runner/tasks');
+    } catch (err: any) {
+      toast.error(err?.message || 'PIN verification failed');
+    } finally {
+      setVerifyingPin(false);
+    }
   };
 
-  const handleDispute = () => {
-    const reason = prompt('Please explain why you are initiating a GPS Lock dispute:');
-    if (!reason) return;
-    
-    toast.promise(
-      authFetch('/api/tracking/dispute', {
+  const handleDisputeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || disputeReason.trim().length < 5) {
+      toast.error('Please enter at least 5 characters explaining the issue.');
+      return;
+    }
+
+    setFilingDispute(true);
+    try {
+      const res = await authFetch('/api/tracking/dispute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ errand_id: id, reason })
-      }).then(async (res) => {
-        const d = await res.json();
-        if (!d.success) throw new Error(d.error);
-        router.push('/dashboard/runner');
-      }),
-      {
-        loading: 'Initiating dispute...',
-        success: 'Dispute filed successfully.',
-        error: (e) => e.message || 'Failed to file dispute'
-      }
-    );
+        body: JSON.stringify({ errand_id: id, reason: disputeReason.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d?.error || 'Failed to file dispute');
+      toast.success('Dispute filed successfully.');
+      setDisputeModalOpen(false);
+      await refreshActiveErrands();
+      router.push('/dashboard/runner');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to file dispute');
+    } finally {
+      setFilingDispute(false);
+    }
   };
 
   if (!id) return <div>Invalid tracking ID</div>;
@@ -278,7 +295,10 @@ export default function RunnerTelemetryPage() {
           <ErCard padding="md" className="space-y-2.5 bg-[var(--surface-secondary)]">
             {errand?.status === 'arrived' ? (
               <ErButton
-                onClick={handleComplete}
+                onClick={() => {
+                  setPinValue('');
+                  setPinModalOpen(true);
+                }}
                 variant="primary"
                 size="md"
                 fullWidth
@@ -306,7 +326,10 @@ export default function RunnerTelemetryPage() {
               </ErButton>
             )}
             <ErButton
-              onClick={handleDispute}
+              onClick={() => {
+                setDisputeReason('');
+                setDisputeModalOpen(true);
+              }}
               variant="danger-outline"
               size="sm"
               fullWidth
@@ -317,7 +340,7 @@ export default function RunnerTelemetryPage() {
           </ErCard>
         </div>
 
-        {/* RIGHT COLUMN: Interactive Leaflet Map & Broadcast History */}
+        {/* RIGHT COLUMN: Interactive OpenFreeMap & Broadcast History */}
         <div className="lg:col-span-7 space-y-4">
           <div className="bg-er-map rounded-er-card border border-er-border overflow-hidden h-[360px] shadow-[var(--shadow-card)] relative">
              {errand?.pickup_coordinates && errand?.delivery_coordinates ? (
@@ -325,6 +348,10 @@ export default function RunnerTelemetryPage() {
                  pickup={errand.pickup_coordinates}
                  dropoff={errand.delivery_coordinates}
                  runnerPosition={currentPosition}
+                 status={errand.status}
+                 lastUpdatedAt={lastPingAt}
+                 pickupLabel={errand.pickup_location}
+                 dropoffLabel={errand.delivery_location}
                />
              ) : (
                <div className="flex items-center justify-center h-full text-xs text-er-muted">
@@ -341,23 +368,77 @@ export default function RunnerTelemetryPage() {
             <div className="divide-y divide-er-divider max-h-48 overflow-y-auto text-xs">
               {trackingLoading ? (
                 <p className="text-er-muted py-2">Loading logs…</p>
-              ) : tracking.length === 0 ? (
+              ) : tracking.filter((t: any) => t.status_update !== 'GPS location ping').length === 0 ? (
                 <p className="text-er-muted py-2">No checkpoints sent yet. Use the transmitter on the left.</p>
               ) : (
-                tracking.map((t: any) => (
-                  <div key={t.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <span className="font-medium text-er-text">{t.status_update}</span>
-                    <span suppressHydrationWarning className="text-[11px] text-er-muted font-mono shrink-0">
-                      {new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                ))
+                tracking
+                  .filter((t: any) => t.status_update !== 'GPS location ping')
+                  .map((t: any) => (
+                    <div key={t.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <span className="font-medium text-er-text">{t.status_update}</span>
+                      <span suppressHydrationWarning className="text-[11px] text-er-muted font-mono shrink-0">
+                        {new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  ))
               )}
             </div>
           </ErCard>
         </div>
 
       </div>
+
+      {/* 4-Digit PIN Completion Modal */}
+      <ErModal
+        open={pinModalOpen}
+        title="Verify Delivery PIN"
+        subtitle="Enter the 4-digit PIN from the customer to unlock escrow payment."
+        onClose={() => setPinModalOpen(false)}
+      >
+        <form onSubmit={handleCompleteSubmit} className="space-y-4">
+          <ErFormField id="telemetry-pin-input" label="Customer 4-digit PIN" required>
+            <ErInput
+              id="telemetry-pin-input"
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              mono
+              value={pinValue}
+              onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="4827"
+              className="text-center text-2xl tracking-[0.4em]"
+              required
+            />
+          </ErFormField>
+          <ErButton type="submit" variant="primary" fullWidth isLoading={verifyingPin}>
+            Verify PIN &amp; Complete
+          </ErButton>
+        </form>
+      </ErModal>
+
+      {/* GPS Lock Dispute Modal */}
+      <ErModal
+        open={disputeModalOpen}
+        title="Initiate GPS Lock Dispute"
+        subtitle="Describe why the customer refused or could not provide the PIN."
+        onClose={() => setDisputeModalOpen(false)}
+      >
+        <form onSubmit={handleDisputeSubmit} className="space-y-4">
+          <ErFormField id="telemetry-dispute-reason" label="Dispute Details" required>
+            <ErTextarea
+              id="telemetry-dispute-reason"
+              value={disputeReason}
+              onChange={(e) => setDisputeReason(e.target.value)}
+              placeholder="e.g. Delivered item to Hostel Gate A, recipient unreachable on phone..."
+              rows={3}
+              required
+            />
+          </ErFormField>
+          <ErButton type="submit" variant="danger" fullWidth isLoading={filingDispute}>
+            Submit Dispute
+          </ErButton>
+        </form>
+      </ErModal>
 
     </div>
   );

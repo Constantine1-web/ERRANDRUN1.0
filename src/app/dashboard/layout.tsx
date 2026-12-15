@@ -8,6 +8,7 @@ import { useAppStore } from '@/lib/store';
 import { useSessionTracker } from '@/hooks/useSessionTracker';
 import toast from 'react-hot-toast';
 import { ErShell, type ShellMode } from '@/components/er';
+import { ActiveErrandGPSManager } from '@/components/tracking/ActiveErrandGPSManager';
 
 export default function DashboardLayout({
   children,
@@ -30,8 +31,10 @@ export default function DashboardLayout({
   useEffect(() => {
     if (pathname?.startsWith('/dashboard/runner') && !pathname?.startsWith('/dashboard/runner/apply')) {
       setActiveMode('runner');
+      if (typeof window !== 'undefined') sessionStorage.setItem('er-shell-mode', 'runner');
     } else if (pathname?.startsWith('/dashboard/user') || pathname?.startsWith('/dashboard/errands')) {
       setActiveMode('requester');
+      if (typeof window !== 'undefined') sessionStorage.setItem('er-shell-mode', 'requester');
     }
   }, [pathname]);
 
@@ -81,6 +84,20 @@ export default function DashboardLayout({
           }
 
           setIsRunnerOnline(profile.runner_status !== 'offline');
+
+          // Preserve runner mode on neutral shared pages (Wallet, Messages, Profile, Support, Settings)
+          if (
+            !pathname?.startsWith('/dashboard/user') &&
+            !pathname?.startsWith('/dashboard/errands') &&
+            !pathname?.startsWith('/dashboard/runner/apply')
+          ) {
+            const storedMode = typeof window !== 'undefined' ? sessionStorage.getItem('er-shell-mode') : null;
+            if (storedMode === 'runner' || (!storedMode && updatedRole === 'runner')) {
+              setActiveMode('runner');
+            } else if (storedMode === 'requester') {
+              setActiveMode('requester');
+            }
+          }
 
           setUser({
             id: session.user.id,
@@ -143,6 +160,9 @@ export default function DashboardLayout({
 
   const handleModeSwitch = (target: ShellMode) => {
     setActiveMode(target);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('er-shell-mode', target);
+    }
     if (target === 'runner') {
       if (user?.role === 'runner' || user?.role === 'admin') {
         router.push('/dashboard/runner');
@@ -198,7 +218,7 @@ export default function DashboardLayout({
       isRunnerOnline={isRunnerOnline}
       onToggleRunnerOnline={handleToggleRunnerOnline}
     >
-      {children}
+      <ActiveErrandGPSManager>{children}</ActiveErrandGPSManager>
     </ErShell>
   );
 }

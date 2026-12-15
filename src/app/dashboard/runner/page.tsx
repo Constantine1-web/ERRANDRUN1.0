@@ -131,7 +131,8 @@ function RunnerDashboardInner() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data?.error || 'Could not accept errand');
-      toast.success('Errand accepted!');
+      window.dispatchEvent(new Event('er-active-errands-refresh'));
+      toast.success('Errand accepted! Live GPS sharing is active.');
       router.push(`/dashboard/runner/accepted/${errandId}`);
     } catch (err: any) {
       toast.error(err?.message || 'Accept failed');

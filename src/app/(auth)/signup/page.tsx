@@ -2,8 +2,9 @@
 
 import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { resolvePostAuthRoute } from '@/lib/roleRedirect';
 import toast from 'react-hot-toast';
 import {
   ErAuthSplit,
@@ -15,6 +16,7 @@ import {
 } from '@/components/er';
 
 function SignupFormContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialRole = searchParams.get('role') === 'runner' ? 'runner' : 'user';
 
@@ -74,26 +76,53 @@ function SignupFormContent() {
         return;
       }
 
+      const callbackUrl = `${window.location.origin}/auth/callback?intent=${role}`;
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-          data: { full_name: fullName.trim(), student_id: cleanedMatric, phone_number: phone.trim(), role },
+          emailRedirectTo: callbackUrl,
+          data: {
+            full_name: fullName.trim(),
+            student_id: cleanedMatric,
+            phone_number: phone.trim(),
+            role,
+            intended_role: role,
+          },
         },
       });
       if (signUpError) throw signUpError;
 
       if (authData.user) {
-        await supabase.from('profiles').upsert({
-          id: authData.user.id,
-          full_name: fullName.trim(),
-          student_id: cleanedMatric,
-          phone_number: phone.trim(),
-          role: 'user',
-          verification_status: 'pending',
+        await supabase.from('profiles').upsert(
+          {
+            id: authData.user.id,
+            full_name: fullName.trim(),
+            student_id: cleanedMatric,
+            phone_number: phone.trim(),
+            role: 'user',
+            verification_status: 'pending',
+          },
+          { onConflict: 'id', ignoreDuplicates: true },
+        );
+        await supabase
+          .from('wallets')
+          .upsert({ user_id: authData.user.id, balance: 0 }, { onConflict: 'user_id', ignoreDuplicates: true });
+      }
+
+      if (authData.session) {
+        const { destination } = resolvePostAuthRoute({
+          profileRole: 'user',
+          intendedRole: role,
+          preferredIntent: role,
         });
-        await supabase.from('wallets').upsert({ user_id: authData.user.id, balance: 0 });
+        toast.success(
+          role === 'runner'
+            ? 'Account created! Complete Student ID verification to start running.'
+            : 'Account created!',
+        );
+        router.replace(destination);
+        return;
       }
 
       setSubmitted(true);
@@ -114,7 +143,7 @@ function SignupFormContent() {
         type: 'signup',
         email: email.trim(),
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?intent=${role}`,
         },
       });
       if (error) throw error;
@@ -134,8 +163,7 @@ function SignupFormContent() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-          queryParams: { role },
+          redirectTo: `${window.location.origin}/auth/callback?intent=${role}`,
         },
       });
       if (error) throw error;

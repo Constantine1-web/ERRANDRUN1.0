@@ -6,6 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { formatCurrency } from '@/utils/pricing';
+import { LiveErrandRadar } from '@/components/maps/LiveErrandRadar';
+import { useActiveRunnerGPS } from '@/components/tracking/ActiveErrandGPSManager';
 import toast from 'react-hot-toast';
 import {
   ErBadge,
@@ -26,6 +28,8 @@ interface ErrandDetail {
   description?: string;
   pickup_location: string;
   delivery_location: string;
+  pickup_coordinates?: { lat: number; lng: number } | null;
+  delivery_coordinates?: { lat: number; lng: number } | null;
   total_fee: number;
   item_budget?: number;
   actual_item_cost?: number;
@@ -39,6 +43,7 @@ export default function AcceptedMissionPage() {
   const params = useParams();
   const errandId = params?.id as string | undefined;
   const router = useRouter();
+  const { currentPosition, lastPingAt, refreshActiveErrands } = useActiveRunnerGPS();
 
   const [errand, setErrand] = useState<ErrandDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +63,7 @@ export default function AcceptedMissionPage() {
     const load = async () => {
       const { data } = await supabase
         .from('errands')
-        .select('id, title, description, pickup_location, delivery_location, total_fee, item_budget, actual_item_cost, receipt_photo_url, status')
+        .select('id, title, description, pickup_location, delivery_location, pickup_coordinates, delivery_coordinates, total_fee, item_budget, actual_item_cost, receipt_photo_url, status')
         .eq('id', errandId)
         .single();
       if (data) {
@@ -107,6 +112,7 @@ export default function AcceptedMissionPage() {
 
       setErrand((prev) => (prev ? { ...prev, status: 'in_progress' } : prev));
       setPhase('in_transit');
+      window.dispatchEvent(new Event('er-active-errands-refresh'));
       toast.success('Pickup confirmed. Head to drop-off and tap "I\'ve Arrived" when you get there.');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to update status');
@@ -121,7 +127,10 @@ export default function AcceptedMissionPage() {
     try {
       const res = await authFetch('/api/errands/arrive', {
         method: 'POST',
-        body: JSON.stringify({ errandId }),
+        body: JSON.stringify({
+          errandId,
+          ...(currentPosition ? { currentLocation: currentPosition } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -129,6 +138,7 @@ export default function AcceptedMissionPage() {
       }
       setErrand((prev) => (prev ? { ...prev, status: 'arrived' } : prev));
       setPhase('arrived');
+      window.dispatchEvent(new Event('er-active-errands-refresh'));
       toast.success('Arrival confirmed! Ask the customer for their 4-digit PIN.');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to mark arrival');
@@ -154,6 +164,7 @@ export default function AcceptedMissionPage() {
       if (!res.ok || !json.success) throw new Error(json?.error || 'Incorrect PIN');
 
       setPhase('completed');
+      await refreshActiveErrands();
       toast.success('Delivery confirmed! Payout credited to your wallet.');
     } catch (err: any) {
       toast.error(err?.message || 'PIN verification failed');
@@ -238,6 +249,21 @@ export default function AcceptedMissionPage() {
           </div>
         )}
       </ErCard>
+
+      {/* Live Campus Route & GPS Map */}
+      {phase !== 'completed' && errand.pickup_coordinates && errand.delivery_coordinates && (
+        <div className="h-[260px] rounded-er-card overflow-hidden border border-er-border bg-er-map">
+          <LiveErrandRadar
+            pickup={errand.pickup_coordinates}
+            dropoff={errand.delivery_coordinates}
+            runnerPosition={currentPosition}
+            status={errand.status}
+            lastUpdatedAt={lastPingAt}
+            pickupLabel={errand.pickup_location}
+            dropoffLabel={errand.delivery_location}
+          />
+        </div>
+      )}
 
       {/* Stage 1: Pickup + Receipt Logging */}
       {phase === 'pickup' && (

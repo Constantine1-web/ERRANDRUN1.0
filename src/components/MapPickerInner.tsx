@@ -1,9 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AttributionControl,
+  Map as MapLibreMap,
+  Marker,
+  NavigationControl,
+  type MapMouseEvent,
+} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   MapPin,
   Check,
@@ -15,34 +20,18 @@ import {
   BookOpen,
   Coffee,
   BedDouble,
-  GraduationCap,
   Shield,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { ErButton } from '@/components/er';
+import {
+  getDistanceMeters,
+  OPENFREEMAP_STYLES,
+  UNIUYO_DEFAULT_CENTER,
+  useIsDarkTheme,
+  type GeoPoint,
+} from '@/lib/openFreeMap';
 
-// ── Fix for Leaflet default icon paths in Next.js ─────────────────────────────
-let brandIcon: any;
-
-if (typeof window !== 'undefined') {
-  delete (L.Icon.Default.prototype as any)._getIconUrl;
-  L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-  });
-
-  brandIcon = new L.Icon({
-    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-    iconSize: [28, 45],
-    iconAnchor: [14, 45],
-    popupAnchor: [1, -38],
-    shadowSize: [45, 45],
-  });
-}
-
-// ── Definitive Campus Landmark Database ───────────────────────────────────────
-// Pre-populated specific buildings and key spots for high-accuracy campus location resolution
 interface CampusLandmark {
   id: string;
   name: string;
@@ -62,7 +51,7 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     category: 'gate',
     lat: 5.0385,
     lng: 7.9892,
-    tag: 'Main Entrance & Cab Park'
+    tag: 'Main Entrance & Cab Park',
   },
   {
     id: 'mc-lib',
@@ -70,17 +59,17 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'library',
     lat: 5.0392,
-    lng: 7.9880,
-    tag: 'E-Library & Study Hub'
+    lng: 7.988,
+    tag: 'E-Library & Study Hub',
   },
   {
     id: 'mc-eng',
     name: 'Faculty of Engineering Complex',
     campus: 'Main Campus',
     category: 'faculty',
-    lat: 5.0410,
+    lat: 5.041,
     lng: 7.9865,
-    tag: 'Civil/Mech/Elect Depts'
+    tag: 'Civil/Mech/Elect Depts',
   },
   {
     id: 'mc-sci',
@@ -89,7 +78,7 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     category: 'faculty',
     lat: 5.0398,
     lng: 7.9872,
-    tag: 'Science Quadrangle'
+    tag: 'Science Quadrangle',
   },
   {
     id: 'mc-cafe',
@@ -98,7 +87,7 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     category: 'food',
     lat: 5.0405,
     lng: 7.9878,
-    tag: 'Student Food Court'
+    tag: 'Student Food Court',
   },
   {
     id: 'mc-hall12',
@@ -106,17 +95,17 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'hostel',
     lat: 5.0425,
-    lng: 7.9840,
-    tag: 'Undergraduate Residence'
+    lng: 7.984,
+    tag: 'Undergraduate Residence',
   },
   {
     id: 'mc-hall34',
     name: 'Female Hostels (Hall 3 & Hall 4)',
     campus: 'Main Campus',
     category: 'hostel',
-    lat: 5.0430,
-    lng: 7.9860,
-    tag: 'Female Quads'
+    lat: 5.043,
+    lng: 7.986,
+    tag: 'Female Quads',
   },
   {
     id: 'mc-hall6',
@@ -124,8 +113,8 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'hostel',
     lat: 5.0438,
-    lng: 7.9870,
-    tag: 'Hostel Complex'
+    lng: 7.987,
+    tag: 'Hostel Complex',
   },
   {
     id: 'mc-cbn',
@@ -133,8 +122,8 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'admin',
     lat: 5.0388,
-    lng: 7.9860,
-    tag: 'Lecture Theaters'
+    lng: 7.986,
+    tag: 'Lecture Theaters',
   },
   {
     id: 'mc-etf',
@@ -142,26 +131,26 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'faculty',
     lat: 5.0402,
-    lng: 7.9850,
-    tag: 'Multi-purpose Lecture Halls'
+    lng: 7.985,
+    tag: 'Multi-purpose Lecture Halls',
   },
   {
     id: 'mc-admin',
     name: 'Student Affairs & Senate Building',
     campus: 'Main Campus',
     category: 'admin',
-    lat: 5.0390,
-    lng: 7.9890,
-    tag: 'Bursary & Administration'
+    lat: 5.039,
+    lng: 7.989,
+    tag: 'Bursary & Administration',
   },
   {
     id: 'mc-health',
     name: 'University Health Centre (Clinic)',
     campus: 'Main Campus',
     category: 'medical',
-    lat: 5.0370,
+    lat: 5.037,
     lng: 7.9875,
-    tag: 'Campus Medical Clinic'
+    tag: 'Campus Medical Clinic',
   },
   {
     id: 'mc-agric',
@@ -169,17 +158,17 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Main Campus',
     category: 'faculty',
     lat: 5.0418,
-    lng: 7.9880,
-    tag: 'Agric Pavilion & Farms'
+    lng: 7.988,
+    tag: 'Agric Pavilion & Farms',
   },
   {
     id: 'mc-sports',
     name: 'University Sports Complex & Stadium',
     campus: 'Main Campus',
     category: 'admin',
-    lat: 5.0360,
+    lat: 5.036,
     lng: 7.9895,
-    tag: 'Sports Ground'
+    tag: 'Sports Ground',
   },
 
   // ── Town Campus (Ikpa Road) ──
@@ -188,18 +177,18 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     name: 'Town Campus Main Gate (Ikpa Road)',
     campus: 'Town Campus',
     category: 'gate',
-    lat: 5.0450,
-    lng: 7.9220,
-    tag: 'Ikpa Road Gate'
+    lat: 5.045,
+    lng: 7.922,
+    tag: 'Ikpa Road Gate',
   },
   {
     id: 'tc-arts',
     name: 'Faculty of Arts & Humanities',
     campus: 'Town Campus',
     category: 'faculty',
-    lat: 5.0460,
-    lng: 7.9210,
-    tag: 'Onyema Hall & Depts'
+    lat: 5.046,
+    lng: 7.921,
+    tag: 'Onyema Hall & Depts',
   },
   {
     id: 'tc-law',
@@ -207,8 +196,8 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Town Campus',
     category: 'faculty',
     lat: 5.0445,
-    lng: 7.9230,
-    tag: 'Moot Court & Law Library'
+    lng: 7.923,
+    tag: 'Moot Court & Law Library',
   },
   {
     id: 'tc-pg',
@@ -217,16 +206,16 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     category: 'admin',
     lat: 5.0465,
     lng: 7.9205,
-    tag: 'PG Directorate'
+    tag: 'PG Directorate',
   },
   {
     id: 'tc-print',
     name: 'Ikpa Road Printing & Photocopy Hub',
     campus: 'Town Campus',
     category: 'food',
-    lat: 5.0440,
+    lat: 5.044,
     lng: 7.9228,
-    tag: 'Business Centre & Cybercafe'
+    tag: 'Business Centre & Cybercafe',
   },
 
   // ── Annex Campus ──
@@ -235,9 +224,9 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     name: 'Annex Campus Gate',
     campus: 'Annex Campus',
     category: 'gate',
-    lat: 5.0360,
-    lng: 7.9350,
-    tag: 'Business/Environmental Gate'
+    lat: 5.036,
+    lng: 7.935,
+    tag: 'Business/Environmental Gate',
   },
   {
     id: 'ax-bus',
@@ -245,32 +234,20 @@ const CAMPUS_LANDMARKS: CampusLandmark[] = [
     campus: 'Annex Campus',
     category: 'faculty',
     lat: 5.0368,
-    lng: 7.9360,
-    tag: 'Accounting & Marketing'
+    lng: 7.936,
+    tag: 'Accounting & Marketing',
   },
 ];
 
-// Helper: Calculate distance between two lat/lng in meters
-function getDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371e3;
-  const φ1 = (lat1 * Math.PI) / 180;
-  const φ2 = (lat2 * Math.PI) / 180;
-  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-    Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-// Find closest campus landmark within 350 meters
-function findNearestLandmark(lat: number, lng: number): { landmark: CampusLandmark; distance: number } | null {
+function findNearestLandmark(
+  lat: number,
+  lng: number,
+): { landmark: CampusLandmark; distance: number } | null {
   let closest: CampusLandmark | null = null;
   let minDistance = Infinity;
 
   for (const lm of CAMPUS_LANDMARKS) {
-    const dist = getDistanceMeters(lat, lng, lm.lat, lm.lng);
+    const dist = getDistanceMeters({ lat, lng }, { lat: lm.lat, lng: lm.lng });
     if (dist < minDistance) {
       minDistance = dist;
       closest = lm;
@@ -283,6 +260,14 @@ function findNearestLandmark(lat: number, lng: number): { landmark: CampusLandma
   return null;
 }
 
+interface OsmPlaceResult {
+  id: string;
+  name: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+}
+
 interface MapPickerInnerProps {
   initialLat?: number;
   initialLng?: number;
@@ -292,31 +277,16 @@ interface MapPickerInnerProps {
   title?: string;
 }
 
-// Default center: Main Campus
-const DEFAULT_CENTER = { lat: 5.0392, lng: 7.9880 };
-
-function LocationMarker({
-  position,
-  setPosition,
-}: {
-  position: { lat: number; lng: number } | null;
-  setPosition: (pos: { lat: number; lng: number }) => void;
-}) {
-  useMapEvents({
-    click(e) {
-      setPosition({ lat: e.latlng.lat, lng: e.latlng.lng });
-    },
-  });
-
-  return position === null ? null : <Marker position={position} icon={brandIcon} />;
-}
-
-function MapUpdater({ center }: { center: { lat: number; lng: number } }) {
-  const map = useMap();
-  useEffect(() => {
-    map.flyTo(center, 16, { duration: 0.8 });
-  }, [center, map]);
-  return null;
+function createPickerPinElement(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.style.width = '30px';
+  el.style.height = '30px';
+  el.style.borderRadius = '9999px';
+  el.style.background = '#2AD475';
+  el.style.border = '3px solid #0C1A2B';
+  el.style.boxShadow = '0 4px 12px rgba(0,0,0,0.35)';
+  el.style.cursor = 'grab';
+  return el;
 }
 
 export default function MapPickerInner({
@@ -327,131 +297,237 @@ export default function MapPickerInner({
   onCancel,
   title = 'Pinpoint Campus Location',
 }: MapPickerInnerProps) {
-  const [position, setPosition] = useState<{ lat: number; lng: number } | null>(
-    initialLat && initialLng ? { lat: initialLat, lng: initialLng } : null
+  const [position, setPosition] = useState<GeoPoint | null>(
+    initialLat && initialLng ? { lat: initialLat, lng: initialLng } : null,
   );
-
-  const [center, setCenter] = useState<{ lat: number; lng: number }>(
-    position || DEFAULT_CENTER
-  );
-
+  const [center, setCenter] = useState<GeoPoint>(position || UNIUYO_DEFAULT_CENTER);
   const [address, setAddress] = useState('');
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<
-    Array<{ name: string; lat: number; lng: number; campus?: string }>
-  >([]);
+  const [osmResults, setOsmResults] = useState<OsmPlaceResult[]>([]);
+  const [searchingRemote, setSearchingRemote] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [activeCampusFilter, setActiveCampusFilter] = useState<'all' | 'Main Campus' | 'Town Campus'>('all');
 
-  // Search filter across predefined campus landmarks
+  const isDark = useIsDarkTheme();
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markerRef = useRef<Marker | null>(null);
+  const appliedDarkRef = useRef<boolean>(isDark);
+  const skipNextReverseRef = useRef<boolean>(false);
+
   const filteredLandmarks = useMemo(() => {
     if (!searchQuery.trim()) {
-      if (activeCampusFilter === 'all') return CAMPUS_LANDMARKS.slice(0, 8);
-      return CAMPUS_LANDMARKS.filter((l) => l.campus === activeCampusFilter);
+      return CAMPUS_LANDMARKS.slice(0, 8);
     }
     const q = searchQuery.toLowerCase();
     return CAMPUS_LANDMARKS.filter(
       (l) =>
         l.name.toLowerCase().includes(q) ||
         l.campus.toLowerCase().includes(q) ||
-        l.tag.toLowerCase().includes(q)
+        l.tag.toLowerCase().includes(q),
     );
-  }, [searchQuery, activeCampusFilter]);
+  }, [searchQuery]);
 
-  // When user drops or drags pin, compute landmark proximity + reverse geocoding
+  // Debounced remote OpenStreetMap Photon search via /api/maps/search
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setOsmResults([]);
+      setSearchingRemote(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingRemote(true);
+
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/maps/search?q=${encodeURIComponent(q)}`);
+        const data = res.ok ? await res.json() : null;
+        if (!cancelled && data?.success && Array.isArray(data.results)) {
+          setOsmResults(data.results);
+        }
+      } catch {
+        if (!cancelled) setOsmResults([]);
+      } finally {
+        if (!cancelled) setSearchingRemote(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [searchQuery]);
+
+  // Initialize OpenFreeMap MapLibre instance once
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = new MapLibreMap({
+      container: mapContainerRef.current,
+      style: isDark ? OPENFREEMAP_STYLES.dark : OPENFREEMAP_STYLES.light,
+      center: [center.lng, center.lat],
+      zoom: 16,
+      attributionControl: false,
+    });
+
+    map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-left');
+
+    map.on('click', (e: MapMouseEvent) => {
+      skipNextReverseRef.current = false;
+      setPosition({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+      setShowDropdown(false);
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Switch Day (liberty) / Night (dark) style cleanly
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || appliedDarkRef.current === isDark) return;
+    appliedDarkRef.current = isDark;
+    map.setStyle(isDark ? OPENFREEMAP_STYLES.dark : OPENFREEMAP_STYLES.light);
+  }, [isDark]);
+
+  // Fly map when center changes programmatically
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.flyTo({ center: [center.lng, center.lat], zoom: 16, duration: 600 });
+  }, [center.lat, center.lng]);
+
+  // Keep draggable marker synced to position
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!position) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
+
+    if (!markerRef.current) {
+      const marker = new Marker({
+        element: createPickerPinElement(),
+        draggable: true,
+      })
+        .setLngLat([position.lng, position.lat])
+        .addTo(map);
+
+      marker.on('dragend', () => {
+        const lngLat = marker.getLngLat();
+        skipNextReverseRef.current = false;
+        setPosition({ lat: lngLat.lat, lng: lngLat.lng });
+      });
+
+      markerRef.current = marker;
+    } else {
+      markerRef.current.setLngLat([position.lng, position.lat]);
+    }
+  }, [position]);
+
+  // Reverse geocode tapped coordinates using local Campus Landmarks first, then OSM
   useEffect(() => {
     if (!position) return;
+    if (skipNextReverseRef.current) {
+      skipNextReverseRef.current = false;
+      return;
+    }
 
     let isMounted = true;
     setIsGeocoding(true);
-
     const nearest = findNearestLandmark(position.lat, position.lng);
 
     const geocode = async () => {
       try {
+        if (nearest && nearest.distance < 65) {
+          if (isMounted) setAddress(`${nearest.landmark.name}, ${nearest.landmark.campus}`);
+          return;
+        }
+
         const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.lat}&lon=${position.lng}&zoom=18&addressdetails=1&email=support@errandrun.ng`
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.lat}&lon=${position.lng}&zoom=18&addressdetails=1`,
         );
         const data = await res.json();
 
-        if (isMounted) {
-          if (nearest && nearest.distance < 60) {
-            // Right on top of the landmark
-            setAddress(`${nearest.landmark.name}, ${nearest.landmark.campus}`);
-          } else if (nearest) {
-            // Close to landmark
-            setAddress(
-              `Near ${nearest.landmark.name} (~${nearest.distance}m), ${nearest.landmark.campus}`
-            );
-          } else if (data?.display_name) {
-            const shortAddress = data.display_name.split(',').slice(0, 3).join(',').trim();
-            setAddress(shortAddress);
-          } else {
-            setAddress(`Campus Location (${position.lat.toFixed(4)}, ${position.lng.toFixed(4)})`);
-          }
+        if (!isMounted) return;
+        if (nearest) {
+          setAddress(
+            `Near ${nearest.landmark.name} (~${nearest.distance}m), ${nearest.landmark.campus}`,
+          );
+        } else if (data?.display_name) {
+          setAddress(data.display_name.split(',').slice(0, 3).join(',').trim());
+        } else {
+          setAddress(`Campus Location (${position.lat.toFixed(4)}, ${position.lng.toFixed(4)})`);
         }
       } catch {
-        if (isMounted) {
-          if (nearest) {
-            setAddress(`${nearest.landmark.name}, ${nearest.landmark.campus}`);
-          } else {
-            setAddress(`Campus Spot (${position.lat.toFixed(4)}, ${position.lng.toFixed(4)})`);
-          }
+        if (!isMounted) return;
+        if (nearest) {
+          setAddress(`${nearest.landmark.name}, ${nearest.landmark.campus}`);
+        } else {
+          setAddress(`Campus Spot (${position.lat.toFixed(4)}, ${position.lng.toFixed(4)})`);
         }
       } finally {
         if (isMounted) setIsGeocoding(false);
       }
     };
 
-    const timer = setTimeout(geocode, 400);
+    const timer = setTimeout(geocode, 350);
     return () => {
       isMounted = false;
       clearTimeout(timer);
     };
   }, [position]);
 
-  // Select a landmark from chips or dropdown
-  const selectLandmark = (item: { name: string; lat: number; lng: number; campus?: string }) => {
-    setPosition({ lat: item.lat, lng: item.lng });
-    setCenter({ lat: item.lat, lng: item.lng });
-    setAddress(`${item.name}${item.campus ? `, ${item.campus}` : ''}`);
+  const selectPlace = (item: { name: string; lat: number; lng: number; subtitle?: string }) => {
+    skipNextReverseRef.current = true;
+    const nextPos = { lat: item.lat, lng: item.lng };
+    setPosition(nextPos);
+    setCenter(nextPos);
+    setAddress(item.subtitle ? `${item.name}, ${item.subtitle}` : item.name);
     setShowDropdown(false);
     setSearchQuery('');
   };
 
-  // Perform OSM search if query is not in predefined database
   const handleSearchSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!searchQuery.trim()) return;
 
     if (filteredLandmarks.length > 0) {
-      selectLandmark(filteredLandmarks[0]);
+      const lm = filteredLandmarks[0];
+      selectPlace({ name: lm.name, lat: lm.lat, lng: lm.lng, subtitle: lm.campus });
+      return;
+    }
+
+    if (osmResults.length > 0) {
+      const first = osmResults[0];
+      selectPlace(first);
       return;
     }
 
     setIsGeocoding(true);
     try {
-      // Prioritize Uyo region
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
-          searchQuery + ', Uyo, Nigeria'
-        )}&limit=5&email=support@errandrun.ng`
-      );
-      const data = await res.json();
-      if (data && data.length > 0) {
-        const first = data[0];
-        const lat = parseFloat(first.lat);
-        const lng = parseFloat(first.lon);
-        setPosition({ lat, lng });
-        setCenter({ lat, lng });
-        setAddress(first.display_name.split(',').slice(0, 3).join(',').trim());
-        setShowDropdown(false);
+      const res = await fetch(`/api/maps/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      const data = res.ok ? await res.json() : null;
+      if (data?.results?.length > 0) {
+        selectPlace(data.results[0]);
       } else {
-        alert('Location not found. Try searching for a known campus building or hostel.');
+        toast.error('Location not found. Try tapping directly on the map or picking a campus landmark.');
       }
-    } catch (err) {
-      console.error('Search failed', err);
+    } catch {
+      toast.error('Search unavailable right now. Tap the map to drop your pin.');
     } finally {
       setIsGeocoding(false);
     }
@@ -459,21 +535,24 @@ export default function MapPickerInner({
 
   const handleGetCurrentLocation = () => {
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser');
+      toast.error('Geolocation is not supported by your browser');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setPosition({ lat, lng });
-        setCenter({ lat, lng });
+        skipNextReverseRef.current = false;
+        const nextPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setPosition(nextPos);
+        setCenter(nextPos);
       },
       () => {
-        alert('Unable to retrieve your current location. Please allow location permissions.');
-      }
+        toast.error('Unable to retrieve your current location. Allow location permissions.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
     );
   };
+
+  const hasDropdownResults = filteredLandmarks.length > 0 || osmResults.length > 0 || searchingRemote;
 
   return (
     <div
@@ -481,22 +560,21 @@ export default function MapPickerInner({
       style={{ backgroundColor: 'var(--backdrop)' }}
     >
       <div
-        className="bg-[var(--surface-raised)] w-full max-w-4xl h-[92vh] max-h-[820px] rounded-3xl border border-er-border flex flex-col overflow-hidden text-er-text transition-colors"
+        className="bg-[var(--surface-raised)] w-full max-w-4xl h-[92dvh] max-h-[820px] rounded-3xl border border-er-border flex flex-col overflow-hidden text-er-text transition-colors"
         style={{ boxShadow: 'var(--shadow-modal)' }}
       >
-
         {/* ── MODAL HEADER ── */}
-        <div className="px-5 py-3.5 border-b border-er-divider flex items-center justify-between shrink-0 bg-[var(--surface-raised)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-er-green-soft text-er-green-text flex items-center justify-center">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-er-divider flex items-center justify-between gap-2 shrink-0 bg-[var(--surface-raised)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
               <MapPin className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-black text-er-text leading-tight">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-black text-er-text leading-tight truncate">
                 {title}
               </h2>
-              <p className="text-[11px] text-er-muted">
-                Click map to drop pin or pick a specific campus landmark below.
+              <p className="text-[11px] text-er-muted truncate">
+                Tap map to drop pin, drag to adjust, or pick a spot below.
               </p>
             </div>
           </div>
@@ -505,7 +583,7 @@ export default function MapPickerInner({
             type="button"
             onClick={onCancel}
             aria-label="Cancel"
-            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-er-muted hover:text-er-text hover:bg-er-surface-hover transition-colors"
+            className="min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-xl text-er-muted hover:text-er-text hover:bg-er-surface-hover transition-colors"
             title="Cancel"
           >
             <X className="w-5 h-5" />
@@ -515,7 +593,7 @@ export default function MapPickerInner({
         {/* ── SEARCH & LANDMARK COMMAND BAR ── */}
         <div className="p-3 sm:p-4 bg-[var(--surface-secondary)] border-b border-er-divider shrink-0 space-y-2.5">
           <form onSubmit={handleSearchSubmit} className="relative flex gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search className="w-4 h-4 text-er-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -525,8 +603,8 @@ export default function MapPickerInner({
                   setSearchQuery(e.target.value);
                   setShowDropdown(true);
                 }}
-                placeholder="Search campus spot (e.g. Engineering, Central Library, Hall 6, Cafe...)"
-                className="w-full h-11 pl-10 pr-4 rounded-xl border border-er-border-input bg-er-surface text-xs sm:text-sm font-semibold text-er-text placeholder:text-er-muted focus:outline-none focus:border-[var(--accent)]"
+                placeholder="Search campus spot or Uyo street…"
+                className="w-full h-11 pl-10 pr-8 rounded-xl border border-er-border-input bg-er-surface text-xs sm:text-sm font-semibold text-er-text placeholder:text-er-muted focus:outline-none focus:border-[var(--accent)]"
               />
               {searchQuery && (
                 <button
@@ -536,19 +614,14 @@ export default function MapPickerInner({
                     setShowDropdown(false);
                   }}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-er-muted hover:text-er-text"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-er-muted hover:text-er-text p-1"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            <ErButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              className="text-xs shrink-0 px-4"
-            >
+            <ErButton type="submit" variant="primary" size="sm" className="text-xs shrink-0 px-3 sm:px-4">
               Search
             </ErButton>
 
@@ -557,48 +630,101 @@ export default function MapPickerInner({
               variant="secondary"
               size="sm"
               onClick={handleGetCurrentLocation}
-              className="text-xs shrink-0 hidden sm:inline-flex items-center gap-1.5"
-              title="Locate Me"
+              aria-label="Use my current GPS location"
+              className="text-xs shrink-0 inline-flex items-center gap-1.5 px-3"
+              title="Use my GPS"
             >
               <Navigation className="w-3.5 h-3.5 text-er-green-text" />
-              My GPS
+              <span className="hidden sm:inline">My GPS</span>
             </ErButton>
 
-            {/* Instant Landmark Search Dropdown */}
-            {showDropdown && filteredLandmarks.length > 0 && (
+            {/* Instant Landmarks + Live OSM Search Results */}
+            {showDropdown && hasDropdownResults && (
               <div className="absolute top-12 left-0 right-0 z-[600] bg-[var(--surface-raised)] border border-er-border rounded-2xl shadow-[var(--shadow-modal)] max-h-64 overflow-y-auto divide-y divide-er-divider">
-                <div className="p-2 bg-[var(--surface-secondary)] text-[10px] font-bold text-er-muted uppercase tracking-wider">
-                  Verified Campus Landmarks
-                </div>
-                {filteredLandmarks.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => selectLandmark(item)}
-                    className="w-full p-3 text-left hover:bg-er-surface-hover flex items-center justify-between gap-2 transition-colors"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
-                        {item.category === 'library' ? <BookOpen className="w-3.5 h-3.5" /> :
-                         item.category === 'food' ? <Coffee className="w-3.5 h-3.5" /> :
-                         item.category === 'hostel' ? <BedDouble className="w-3.5 h-3.5" /> :
-                         item.category === 'gate' ? <Shield className="w-3.5 h-3.5" /> :
-                         <Building2 className="w-3.5 h-3.5" />}
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-er-text leading-tight">
-                          {item.name}
-                        </p>
-                        <p className="text-[11px] text-er-muted">
-                          {item.campus} · {item.tag}
-                        </p>
-                      </div>
+                {filteredLandmarks.length > 0 && (
+                  <>
+                    <div className="p-2 bg-[var(--surface-secondary)] text-[10px] font-bold text-er-muted uppercase tracking-wider">
+                      Verified Campus Landmarks
                     </div>
-                    <span className="text-[11px] font-bold text-er-green-text">
-                      Snap to Pin →
-                    </span>
-                  </button>
-                ))}
+                    {filteredLandmarks.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() =>
+                          selectPlace({
+                            name: item.name,
+                            lat: item.lat,
+                            lng: item.lng,
+                            subtitle: item.campus,
+                          })
+                        }
+                        className="w-full p-3 text-left hover:bg-er-surface-hover flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-er-green-soft text-er-green-text flex items-center justify-center shrink-0">
+                            {item.category === 'library' ? (
+                              <BookOpen className="w-3.5 h-3.5" />
+                            ) : item.category === 'food' ? (
+                              <Coffee className="w-3.5 h-3.5" />
+                            ) : item.category === 'hostel' ? (
+                              <BedDouble className="w-3.5 h-3.5" />
+                            ) : item.category === 'gate' ? (
+                              <Shield className="w-3.5 h-3.5" />
+                            ) : (
+                              <Building2 className="w-3.5 h-3.5" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-er-text leading-tight truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-er-muted truncate">
+                              {item.campus} · {item.tag}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold text-er-green-text shrink-0">
+                          Snap →
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {osmResults.length > 0 && (
+                  <>
+                    <div className="p-2 bg-[var(--surface-secondary)] text-[10px] font-bold text-er-muted uppercase tracking-wider">
+                      Uyo Places
+                    </div>
+                    {osmResults.map((place) => (
+                      <button
+                        key={place.id}
+                        type="button"
+                        onClick={() => selectPlace(place)}
+                        className="w-full p-3 text-left hover:bg-er-surface-hover flex items-center justify-between gap-2 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-lg bg-er-surface text-er-muted border border-er-border flex items-center justify-center shrink-0">
+                            <MapPin className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-er-text leading-tight truncate">
+                              {place.name}
+                            </p>
+                            <p className="text-[11px] text-er-muted truncate">{place.subtitle}</p>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold text-er-green-text shrink-0">
+                          Pick →
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {searchingRemote && (
+                  <div className="p-3 text-xs text-er-muted">Searching nearby places…</div>
+                )}
               </div>
             )}
           </form>
@@ -609,18 +735,18 @@ export default function MapPickerInner({
               Quick Snaps:
             </span>
             {[
-              { id: 'mc-gate', label: 'Main Gate', lat: 5.0385, lng: 7.9892, name: 'Main Campus Gate' },
-              { id: 'mc-lib', label: 'Library', lat: 5.0392, lng: 7.9880, name: 'University Central Library' },
-              { id: 'mc-eng', label: 'Engineering', lat: 5.0410, lng: 7.9865, name: 'Faculty of Engineering' },
-              { id: 'mc-cafe', label: 'Cafeteria', lat: 5.0405, lng: 7.9878, name: 'Campus Central Cafeteria' },
-              { id: 'mc-hostel', label: 'Hostels (Hall 1-6)', lat: 5.0425, lng: 7.9840, name: 'Main Campus Hostels' },
-              { id: 'tc-gate', label: 'Town Gate (Ikpa)', lat: 5.0450, lng: 7.9220, name: 'Town Campus Gate' },
-              { id: 'tc-law', label: 'Faculty of Law', lat: 5.0445, lng: 7.9230, name: 'Faculty of Law (Town)' },
+              { id: 'mc-gate', label: 'Main Gate', lat: 5.0385, lng: 7.9892, name: 'Main Campus Gate', subtitle: 'Main Campus' },
+              { id: 'mc-lib', label: 'Library', lat: 5.0392, lng: 7.988, name: 'University Central Library', subtitle: 'Main Campus' },
+              { id: 'mc-eng', label: 'Engineering', lat: 5.041, lng: 7.9865, name: 'Faculty of Engineering', subtitle: 'Main Campus' },
+              { id: 'mc-cafe', label: 'Cafeteria', lat: 5.0405, lng: 7.9878, name: 'Campus Central Cafeteria', subtitle: 'Main Campus' },
+              { id: 'mc-hostel', label: 'Hostels (Hall 1-6)', lat: 5.0425, lng: 7.984, name: 'Main Campus Hostels', subtitle: 'Main Campus' },
+              { id: 'tc-gate', label: 'Town Gate (Ikpa)', lat: 5.045, lng: 7.922, name: 'Town Campus Gate', subtitle: 'Town Campus' },
+              { id: 'tc-law', label: 'Faculty of Law', lat: 5.0445, lng: 7.923, name: 'Faculty of Law', subtitle: 'Town Campus' },
             ].map((chip) => (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => selectLandmark(chip)}
+                onClick={() => selectPlace(chip)}
                 className="min-h-[34px] px-3 py-1 rounded-full bg-er-surface hover:bg-er-surface-hover border border-er-border text-[11px] font-bold text-er-text hover:border-[var(--accent)] transition-all shrink-0 whitespace-nowrap"
               >
                 {chip.label}
@@ -629,28 +755,15 @@ export default function MapPickerInner({
           </div>
         </div>
 
-        {/* ── INTERACTIVE LEAFLET MAP (CRISP OPENSTREETMAP TILES) ── */}
-        <div className="flex-1 relative w-full bg-er-map overflow-hidden">
-          <MapContainer
-            center={center}
-            zoom={16}
-            scrollWheelZoom={true}
-            style={{ height: '100%', width: '100%' }}
-          >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-            <LocationMarker position={position} setPosition={setPosition} />
-            {center && <MapUpdater center={center} />}
-          </MapContainer>
+        {/* ── INTERACTIVE OPENFREEMAP VECTOR CANVAS ── */}
+        <div className="flex-1 relative w-full bg-er-map overflow-hidden min-h-[220px]">
+          <div ref={mapContainerRef} className="w-full h-full" />
 
-          {/* Center Instruction Banner */}
           {!position && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none z-[400]">
-              <div className="bg-[var(--sidebar-bg)]/95 text-[var(--sidebar-text-strong)] px-4 py-2 rounded-full font-bold text-xs backdrop-blur-md shadow-xl border border-er-border flex items-center gap-2">
-                <Compass className="w-3.5 h-3.5 text-er-green" />
-                Tap anywhere on the campus map to drop pin
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-none z-10 w-[90%] max-w-sm flex justify-center">
+              <div className="bg-[var(--sidebar-bg)]/95 text-[var(--sidebar-text-strong)] px-4 py-2 rounded-full font-bold text-xs backdrop-blur-md shadow-xl border border-er-border flex items-center gap-2 text-center">
+                <Compass className="w-3.5 h-3.5 text-er-green shrink-0" />
+                <span>Tap anywhere on the map to drop pin</span>
               </div>
             </div>
           )}
@@ -672,13 +785,12 @@ export default function MapPickerInner({
                 )}
               </div>
 
-              {/* Editable Location Name */}
               <div className="mt-1">
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder={isGeocoding ? 'Calculating campus landmark…' : 'Tap on map or pick landmark above'}
+                  placeholder={isGeocoding ? 'Resolving campus landmark…' : 'Tap map or pick landmark above'}
                   className="w-full h-11 px-3.5 rounded-xl border border-er-border-input bg-[var(--surface-secondary)] text-er-text placeholder:text-er-muted font-bold text-xs sm:text-sm focus:outline-none focus:border-[var(--accent)]"
                 />
               </div>
@@ -691,12 +803,7 @@ export default function MapPickerInner({
             </div>
 
             <div className="flex items-center gap-2 shrink-0 pt-2 sm:pt-0">
-              <ErButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={onCancel}
-              >
+              <ErButton type="button" variant="secondary" size="sm" onClick={onCancel}>
                 Cancel
               </ErButton>
               <ErButton
@@ -717,7 +824,6 @@ export default function MapPickerInner({
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );

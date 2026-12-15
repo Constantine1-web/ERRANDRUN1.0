@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { useAppStore } from '@/lib/store';
 import { ErSkeletonDashboardHome } from '@/components/er';
 
@@ -20,7 +21,10 @@ export function RunnerGuard({ children }: RunnerGuardProps) {
     }
 
     if (user.role !== 'runner' && user.role !== 'admin') {
-      router.replace('/dashboard/user');
+      toast('Complete student Runner verification to access the Runner dashboard.', {
+        id: 'runner-verify-redirect',
+      });
+      router.replace('/dashboard/verify');
       return;
     }
 

@@ -62,6 +62,29 @@ export default async function GuestTrackingPage({
     }
   }
 
+  let initialRunnerPos: { lat: number; lng: number } | null = null;
+  let initialUpdatedAt: number | null = null;
+  const { data: latestTrack } = await adminSupabase
+    .from('errand_tracking')
+    .select('current_location, timestamp')
+    .eq('errand_id', errand.id)
+    .not('current_location', 'is', null)
+    .order('timestamp', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (
+    latestTrack?.current_location &&
+    typeof latestTrack.current_location.lat === 'number' &&
+    typeof latestTrack.current_location.lng === 'number'
+  ) {
+    initialRunnerPos = {
+      lat: latestTrack.current_location.lat,
+      lng: latestTrack.current_location.lng,
+    };
+    initialUpdatedAt = latestTrack.timestamp ? new Date(latestTrack.timestamp).getTime() : null;
+  }
+
   return (
     <div className="min-h-screen bg-er-bg text-er-text flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md flex justify-end mb-3">
@@ -110,6 +133,11 @@ export default async function GuestTrackingPage({
             errandId={errand.id}
             pickup={errand.pickup_coordinates}
             dropoff={errand.delivery_coordinates}
+            status={errand.status}
+            initialRunnerPos={initialRunnerPos}
+            initialUpdatedAt={initialUpdatedAt}
+            pickupLabel={errand.pickup_location}
+            dropoffLabel={errand.delivery_location}
           />
         )}
 

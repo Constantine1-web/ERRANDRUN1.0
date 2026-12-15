@@ -33,6 +33,7 @@
     "geist": "^1.2.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.263.1",
+    "maplibre-gl": "^6.22.0",
     "next": "^15.0.0",
     "next-themes": "^0.2.1",
     "react": "^19.0.0",
