@@ -77,7 +77,7 @@ export default function AuthCallbackPage() {
               student_id: meta.student_id || null,
               phone_number: meta.phone_number || null,
               role: 'user',
-              verification_status: 'pending',
+              verification_status: 'unverified',
             },
             { onConflict: 'id', ignoreDuplicates: true },
           );

@@ -2,6 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, requireAdmin } from '@/lib/serverAuth';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
 
+const BUCKET_NAME = 'verification_docs';
+
+async function resolveDocumentUrl(rawPath?: string | null): Promise<string | null> {
+  if (!rawPath) return null;
+  if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
+    return rawPath;
+  }
+  const { data, error } = await adminSupabase.storage
+    .from(BUCKET_NAME)
+    .createSignedUrl(rawPath, 300);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const authCheck = await requireAdmin(request);
@@ -14,44 +28,77 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
 
+    const baseColumns = `
+      id,
+      user_id,
+      reg_number,
+      campus_record_checked,
+      transport_method,
+      availability_schedule,
+      document_proof_url,
+      status,
+      admin_notes,
+      created_at,
+      updated_at,
+      profiles:user_id (
+        id,
+        full_name,
+        student_id,
+        phone_number,
+        role,
+        verification_status,
+        avatar_url
+      )
+    `;
+
     let query = adminSupabase
       .from('runner_apps')
-      .select(`
-        id,
-        user_id,
-        reg_number,
-        campus_record_checked,
-        transport_method,
-        availability_schedule,
-        document_proof_url,
-        status,
-        admin_notes,
-        created_at,
-        updated_at,
-        profiles:user_id (
-          id,
-          full_name,
-          student_id,
-          phone_number,
-          role,
-          verification_status,
-          avatar_url
-        )
-      `)
+      .select(`face_verification_url, ${baseColumns}`)
       .order('created_at', { ascending: false });
 
     if (status && status !== 'all') {
       query = query.eq('status', status);
     }
 
-    const { data, error } = await query;
+    let { data, error } = await query;
+
+    // Fallback if face_verification_url column has not yet been migrated
+    if (error && error.code === '42703') {
+      let legacyQuery = adminSupabase
+        .from('runner_apps')
+        .select(baseColumns)
+        .order('created_at', { ascending: false });
+      if (status && status !== 'all') {
+        legacyQuery = legacyQuery.eq('status', status);
+      }
+      const legacyRes = await legacyQuery;
+      data = legacyRes.data as any;
+      error = legacyRes.error;
+    }
 
     if (error) {
       console.warn('Error fetching runner apps:', error);
-      return NextResponse.json({ success: false, error: 'Failed to fetch runner applications' }, { status: 500 });
+      return NextResponse.json(
+        { success: false, error: 'Failed to fetch runner applications' },
+        { status: 500 },
+      );
     }
 
-    return NextResponse.json({ success: true, data });
+    const enriched = await Promise.all(
+      (data || []).map(async (row: any) => {
+        const [idSignedUrl, selfieSignedUrl] = await Promise.all([
+          resolveDocumentUrl(row.document_proof_url),
+          resolveDocumentUrl(row.face_verification_url),
+        ]);
+        return {
+          ...row,
+          idSignedUrl,
+          selfieSignedUrl,
+        };
+      }),
+    );
+
+    return NextResponse.json({ success: true, data: enriched });
   } catch (error: any) {
     console.warn('Admin runner apps error:', error);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
@@ -69,18 +116,32 @@ export async function POST(request: NextRequest) {
     if (!applicationId || typeof applicationId !== 'string' || !action) {
       return NextResponse.json(
         { success: false, error: 'Missing applicationId or action' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (!['approve', 'deny'].includes(action)) {
-      return NextResponse.json({ success: false, error: 'Action must be approve or deny' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'Action must be approve or deny' },
+        { status: 400 },
+      );
     }
 
-    // 1. Fetch the application to get user_id
+    const cleanNotes = typeof notes === 'string' ? notes.trim().slice(0, 500) : '';
+    if (action === 'deny' && cleanNotes.length < 5) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Please enter a rejection reason (at least 5 characters) so the applicant knows what to fix.',
+        },
+        { status: 400 },
+      );
+    }
+
+    // 1. Fetch the application to get user_id & reg_number
     const { data: app, error: fetchError } = await adminSupabase
       .from('runner_apps')
-      .select('id, user_id, status')
+      .select('id, user_id, reg_number, status')
       .eq('id', applicationId)
       .single();
 
@@ -89,20 +150,25 @@ export async function POST(request: NextRequest) {
     }
 
     const newStatus = action === 'approve' ? 'approved' : 'denied';
+    const now = new Date().toISOString();
 
     // 2. Update runner_apps record
     const { error: appUpdateError } = await adminSupabase
       .from('runner_apps')
       .update({
         status: newStatus,
-        admin_notes: notes ? String(notes).slice(0, 500) : null,
-        updated_at: new Date().toISOString(),
+        campus_record_checked: action === 'approve',
+        admin_notes: cleanNotes || null,
+        updated_at: now,
       })
       .eq('id', applicationId);
 
     if (appUpdateError) {
       console.warn('Failed to update runner application:', appUpdateError);
-      return NextResponse.json({ success: false, error: 'Failed to update application' }, { status: 500 });
+      return NextResponse.json(
+        { success: false, error: 'Failed to update application' },
+        { status: 500 },
+      );
     }
 
     // 3. Update user profile role and verification status
@@ -110,28 +176,84 @@ export async function POST(request: NextRequest) {
       const oneYearFromNow = new Date();
       oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
 
-      const { error: profileError } = await adminSupabase
+      let { error: profileError } = await adminSupabase
         .from('profiles')
         .update({
           role: 'runner',
           verification_status: 'verified',
           verification_expires_at: oneYearFromNow.toISOString(),
-          updated_at: new Date().toISOString(),
+          ...(app.reg_number ? { student_id: app.reg_number } : {}),
+          updated_at: now,
         })
         .eq('id', app.user_id);
 
+      if (profileError && profileError.code === '42703') {
+        const fallback = await adminSupabase
+          .from('profiles')
+          .update({
+            role: 'runner',
+            verification_status: 'verified',
+            ...(app.reg_number ? { student_id: app.reg_number } : {}),
+            updated_at: now,
+          })
+          .eq('id', app.user_id);
+        profileError = fallback.error;
+      }
+
       if (profileError) {
         console.warn('Failed to elevate profile role to runner:', profileError);
-        return NextResponse.json({ success: false, error: 'Failed to update user profile' }, { status: 500 });
+        return NextResponse.json(
+          { success: false, error: 'Failed to update user profile' },
+          { status: 500 },
+        );
       }
+
+      // Immediate in-app notification + queued transactional email
+      await adminSupabase.from('notifications').insert({
+        recipient_user_id: app.user_id,
+        event_type: 'ACCOUNT_VERIFIED',
+        priority: 'IMPORTANT',
+        title: 'Student ID & Runner Status Verified',
+        body: 'Your UniUyo student ID was approved! Switch to Runner mode to start accepting campus errands.',
+        related_entity_type: 'runner_app',
+        related_entity_id: app.id,
+      });
+
+      await adminSupabase.from('notification_outbox').insert({
+        event_type: 'ACCOUNT_VERIFIED',
+        aggregate_type: 'runner_app',
+        aggregate_id: app.id,
+        recipient_user_id: app.user_id,
+        event_payload: { student_id: app.reg_number },
+        idempotency_key: `verify_approve_${app.id}_${tsKey(now)}`,
+      });
     } else {
       await adminSupabase
         .from('profiles')
         .update({
           verification_status: 'rejected',
-          updated_at: new Date().toISOString(),
+          updated_at: now,
         })
         .eq('id', app.user_id);
+
+      await adminSupabase.from('notifications').insert({
+        recipient_user_id: app.user_id,
+        event_type: 'VERIFICATION_REJECTED',
+        priority: 'IMPORTANT',
+        title: 'Verification Needs Attention',
+        body: `Your verification was not approved: ${cleanNotes}. Visit Verify Student ID to re-submit.`,
+        related_entity_type: 'runner_app',
+        related_entity_id: app.id,
+      });
+
+      await adminSupabase.from('notification_outbox').insert({
+        event_type: 'VERIFICATION_REJECTED',
+        aggregate_type: 'runner_app',
+        aggregate_id: app.id,
+        recipient_user_id: app.user_id,
+        event_payload: { student_id: app.reg_number, reason: cleanNotes },
+        idempotency_key: `verify_deny_${app.id}_${tsKey(now)}`,
+      });
     }
 
     return NextResponse.json({
@@ -142,4 +264,8 @@ export async function POST(request: NextRequest) {
     console.warn('Admin runner action error:', error);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
   }
+}
+
+function tsKey(iso: string): string {
+  return iso.replace(/[^0-9]/g, '').slice(0, 14);
 }

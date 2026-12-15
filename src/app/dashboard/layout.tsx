@@ -119,7 +119,7 @@ export default function DashboardLayout({
               student_id: meta.student_id || null,
               phone_number: meta.phone_number || null,
               role: 'user',
-              verification_status: 'pending',
+              verification_status: 'unverified',
             },
             { onConflict: 'id', ignoreDuplicates: true },
           );
@@ -128,7 +128,7 @@ export default function DashboardLayout({
             email: session.user.email || '',
             fullName: fallbackName,
             role: 'user',
-            verificationStatus: 'pending',
+            verificationStatus: 'unverified',
             studentId: meta.student_id || undefined,
             phoneNumber: meta.phone_number || undefined,
           });

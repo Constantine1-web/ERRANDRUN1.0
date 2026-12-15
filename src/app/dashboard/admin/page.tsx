@@ -19,12 +19,14 @@ import {
   ErButton,
   ErCard,
   ErFilterTabs,
+  ErFormField,
   ErInput,
   ErListingCard,
   ErModal,
   ErSkeleton,
   ErSkeletonAdminOverview,
   ErSkeletonListRows,
+  ErTextarea,
   Wordmark,
   mapErrandStatusToBadge,
 } from '@/components/er';
@@ -37,6 +39,9 @@ interface RunnerApp {
   transport_method: string;
   availability_schedule: Record<string, string[]>;
   document_proof_url: string;
+  face_verification_url?: string | null;
+  idSignedUrl?: string | null;
+  selfieSignedUrl?: string | null;
   status: 'pending' | 'approved' | 'denied';
   admin_notes?: string;
   created_at: string;
@@ -224,7 +229,9 @@ export default function AdminDashboard() {
   const [applications, setApplications] = useState<RunnerApp[]>([]);
   const [loadingApps, setLoadingApps] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [selectedDocUrl, setSelectedDocUrl] = useState<string | null>(null);
+  const [inspectApp, setInspectApp] = useState<RunnerApp | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<RunnerApp | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   // Errands
   const [errands, setErrands] = useState<ErrandRecord[]>([]);
@@ -363,7 +370,7 @@ export default function AdminDashboard() {
   }, [activeSection, fetchApplications, fetchErrands, fetchDisputes, fetchPayouts, fetchUsers]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  const handleReview = async (app: RunnerApp, action: 'approve' | 'reject') => {
+  const handleReview = async (app: RunnerApp, action: 'approve' | 'reject', notesOverride?: string) => {
     try {
       setProcessingId(app.id);
       const res = await authFetch('/api/admin/runners', {
@@ -371,18 +378,26 @@ export default function AdminDashboard() {
         body: JSON.stringify({
           applicationId: app.id,
           action: action === 'approve' ? 'approve' : 'deny',
-          notes: '',
+          notes: notesOverride || '',
         }),
       });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || 'Review failed');
       toast.success(action === 'approve' ? 'Runner verified and activated!' : 'Application rejected');
+      setInspectApp(null);
+      setRejectTarget(null);
+      setRejectReason('');
       await Promise.all([fetchApplications(), fetchStats()]);
     } catch (error: any) {
       toast.error(error?.message || 'Action failed');
     } finally {
       setProcessingId(null);
     }
+  };
+
+  const openRejectPrompt = (app: RunnerApp) => {
+    setRejectReason('');
+    setRejectTarget(app);
   };
 
   const handleErrandAction = async (errandId: string, action: 'cancel' | 'complete' | 'unassign') => {
@@ -717,15 +732,15 @@ export default function AdminDashboard() {
                             </p>
                             <p className="text-xs text-er-muted">
                               {app.reg_number} · ID and selfie received
-                              {app.document_proof_url && (
+                              {(app.idSignedUrl || app.document_proof_url) && (
                                 <>
                                   {' · '}
                                   <button
                                     type="button"
-                                    onClick={() => setSelectedDocUrl(app.document_proof_url)}
+                                    onClick={() => setInspectApp(app)}
                                     className="font-semibold text-er-green-text hover:underline"
                                   >
-                                    Inspect ID
+                                    Inspect ID &amp; Selfie
                                   </button>
                                 </>
                               )}
@@ -745,7 +760,7 @@ export default function AdminDashboard() {
                               variant="danger-outline"
                               size="sm"
                               isLoading={processingId === app.id}
-                              onClick={() => handleReview(app, 'reject')}
+                              onClick={() => openRejectPrompt(app)}
                             >
                               Reject
                             </ErButton>
@@ -920,14 +935,14 @@ export default function AdminDashboard() {
                               {app.reg_number} · {app.profiles?.phone_number || 'No phone'} · Transport:{' '}
                               {app.transport_method || 'On foot'}
                             </p>
-                            {app.document_proof_url && (
+                            {(app.idSignedUrl || app.document_proof_url || app.selfieSignedUrl) && (
                               <button
                                 type="button"
-                                onClick={() => setSelectedDocUrl(app.document_proof_url)}
+                                onClick={() => setInspectApp(app)}
                                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-er-green-text hover:underline pt-1"
                               >
                                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                Inspect ID card document
+                                Inspect ID &amp; Selfie
                               </button>
                             )}
                           </div>
@@ -946,7 +961,7 @@ export default function AdminDashboard() {
                                 variant="danger-outline"
                                 size="sm"
                                 isLoading={processingId === app.id}
-                                onClick={() => handleReview(app, 'reject')}
+                                onClick={() => openRejectPrompt(app)}
                               >
                                 Reject
                               </ErButton>
@@ -1309,18 +1324,131 @@ export default function AdminDashboard() {
           )}
         </ErModal>
 
-        {/* Student ID Document Preview Modal */}
+        {/* Student ID & Selfie Side-by-Side Inspection Modal */}
         <ErModal
-          open={Boolean(selectedDocUrl)}
-          title="Student ID Proof"
-          onClose={() => setSelectedDocUrl(null)}
+          open={Boolean(inspectApp)}
+          title="Verification Proof Inspection"
+          subtitle={
+            inspectApp
+              ? `${inspectApp.profiles?.full_name || 'Applicant'} · ${inspectApp.reg_number}`
+              : undefined
+          }
+          onClose={() => setInspectApp(null)}
         >
-          {selectedDocUrl && (
-            <img
-              src={selectedDocUrl}
-              alt="Student ID verification document"
-              className="max-h-[65vh] mx-auto rounded-er-control object-contain er-media-surface"
-            />
+          {inspectApp && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-er-muted">
+                    Student ID Card
+                  </p>
+                  {inspectApp.idSignedUrl || inspectApp.document_proof_url?.startsWith('http') ? (
+                    <img
+                      src={inspectApp.idSignedUrl || inspectApp.document_proof_url}
+                      alt="Student ID verification card"
+                      className="w-full max-h-56 rounded-er-control object-contain border border-er-border bg-[var(--surface-secondary)] er-media-surface"
+                    />
+                  ) : (
+                    <div className="h-40 rounded-er-control border border-er-border flex items-center justify-center text-xs text-er-muted">
+                      ID image unavailable
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-er-muted">
+                    Selfie Holding ID
+                  </p>
+                  {inspectApp.selfieSignedUrl || inspectApp.face_verification_url?.startsWith('http') ? (
+                    <img
+                      src={inspectApp.selfieSignedUrl || inspectApp.face_verification_url || ''}
+                      alt="Applicant selfie holding ID"
+                      className="w-full max-h-56 rounded-er-control object-contain border border-er-border bg-[var(--surface-secondary)] er-media-surface"
+                    />
+                  ) : (
+                    <div className="h-40 rounded-er-control border border-er-border flex items-center justify-center text-xs text-er-muted">
+                      Selfie image not provided
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {inspectApp.status === 'pending' && (
+                <div className="flex flex-wrap gap-2.5 pt-2 border-t border-er-divider">
+                  <ErButton
+                    variant="primary"
+                    className="flex-1"
+                    isLoading={processingId === inspectApp.id}
+                    onClick={() => handleReview(inspectApp, 'approve')}
+                  >
+                    Approve &amp; Activate Runner
+                  </ErButton>
+                  <ErButton
+                    variant="danger-outline"
+                    className="flex-1"
+                    isLoading={processingId === inspectApp.id}
+                    onClick={() => openRejectPrompt(inspectApp)}
+                  >
+                    Reject with Reason
+                  </ErButton>
+                </div>
+              )}
+            </div>
+          )}
+        </ErModal>
+
+        {/* Rejection Reason Modal */}
+        <ErModal
+          open={Boolean(rejectTarget)}
+          title="Reject verification"
+          subtitle={
+            rejectTarget
+              ? `${rejectTarget.profiles?.full_name || 'Applicant'} · ${rejectTarget.reg_number}`
+              : undefined
+          }
+          onClose={() => setRejectTarget(null)}
+        >
+          {rejectTarget && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (rejectReason.trim().length < 5) {
+                  toast.error('Enter at least 5 characters explaining why it was rejected.');
+                  return;
+                }
+                handleReview(rejectTarget, 'reject', rejectReason.trim());
+              }}
+              className="space-y-4"
+            >
+              <ErFormField
+                id="reject-reason-input"
+                label="Reason shown to student"
+                hint="They will see this note when re-uploading on Verify Student ID."
+                required
+              >
+                <ErTextarea
+                  id="reject-reason-input"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="e.g. Matric number on ID card does not match, or selfie face is unclear."
+                  rows={3}
+                  required
+                />
+              </ErFormField>
+              <div className="flex gap-2.5">
+                <ErButton type="button" variant="secondary" fullWidth onClick={() => setRejectTarget(null)}>
+                  Cancel
+                </ErButton>
+                <ErButton
+                  type="submit"
+                  variant="danger"
+                  fullWidth
+                  isLoading={processingId === rejectTarget.id}
+                >
+                  Confirm Reject
+                </ErButton>
+              </div>
+            </form>
           )}
         </ErModal>
       </div>

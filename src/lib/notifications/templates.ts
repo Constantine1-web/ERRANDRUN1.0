@@ -37,6 +37,29 @@ export function renderTemplate(eventType: AppEvent, payload: BaseEventPayload): 
         isTransactional: true,
       };
 
+    case 'ACCOUNT_VERIFIED':
+      return {
+        title: 'Student ID & Runner Status Verified',
+        bodyText:
+          'Your UniUyo student ID has been verified. You can now switch to Runner mode and accept errands.',
+        html: `<p>Your UniUyo student ID has been verified! You can now switch to <strong>Runner mode</strong> in ErrandRun and start accepting campus errands.</p>`,
+        priority: 'IMPORTANT',
+        isTransactional: true,
+      };
+
+    case 'VERIFICATION_REJECTED':
+      return {
+        title: 'Verification Needs Attention',
+        bodyText: payload.reason
+          ? `Your verification could not be approved: ${payload.reason}. Open Verify ID to re-submit.`
+          : 'Your verification could not be approved. Please re-upload a clear ID photo and selfie holding your ID.',
+        html: `<p>Your Student ID verification could not be approved.</p>${
+          payload.reason ? `<p><strong>Reason:</strong> ${payload.reason}</p>` : ''
+        }<p>Please open <strong>Verify Student ID</strong> in ErrandRun to submit updated photos.</p>`,
+        priority: 'IMPORTANT',
+        isTransactional: true,
+      };
+
     case 'ACCOUNT_SUSPENDED':
       return {
         title: 'Account Suspended',

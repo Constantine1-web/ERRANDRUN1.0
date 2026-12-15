@@ -101,7 +101,7 @@ function SignupFormContent() {
             student_id: cleanedMatric,
             phone_number: phone.trim(),
             role: 'user',
-            verification_status: 'pending',
+            verification_status: 'unverified',
           },
           { onConflict: 'id', ignoreDuplicates: true },
         );
