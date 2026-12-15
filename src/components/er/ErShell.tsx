@@ -357,7 +357,7 @@ export function ErShell({
                       type="button"
                       onClick={() => onModeSwitch('runner')}
                       aria-pressed={false}
-                      className="min-h-[36px] px-2.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 text-[var(--text)] hover:bg-[var(--surface-hover)] transition-colors"
+                      className="min-h-[36px] px-2.5 rounded-er-badge text-xs font-semibold whitespace-nowrap shrink-0 text-er-text hover:bg-er-surface-hover transition-colors"
                     >
                       Runner
                     </button>

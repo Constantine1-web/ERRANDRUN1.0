@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
+import { RunnerGuard } from '@/components/guards/RunnerGuard';
 import toast from 'react-hot-toast';
 import { useErrandTracking } from '@/hooks/useRealtimeErrands';
 import { useActiveRunnerGPS } from '@/components/tracking/ActiveErrandGPSManager';
@@ -17,7 +18,7 @@ import {
 import { ErBadge, ErButton, ErCard, ErFormField, ErInput, ErModal, ErSelect, ErTextarea } from '@/components/er';
 import type { Errand } from '@/types';
 
-export default function RunnerTelemetryPage() {
+function RunnerTelemetryInner() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string | undefined;
@@ -441,5 +442,13 @@ export default function RunnerTelemetryPage() {
       </ErModal>
 
     </div>
+  );
+}
+
+export default function RunnerTelemetryPage() {
+  return (
+    <RunnerGuard>
+      <RunnerTelemetryInner />
+    </RunnerGuard>
   );
 }

@@ -109,6 +109,29 @@ export default function DashboardLayout({
             phoneNumber: profile.phone_number || undefined,
             avatarUrl: profile.avatar_url || undefined,
           });
+        } else {
+          const meta = (session.user.user_metadata || {}) as Record<string, any>;
+          const fallbackName = meta.full_name || meta.name || session.user.email?.split('@')[0] || 'Student';
+          await supabase.from('profiles').upsert(
+            {
+              id: session.user.id,
+              full_name: fallbackName,
+              student_id: meta.student_id || null,
+              phone_number: meta.phone_number || null,
+              role: 'user',
+              verification_status: 'pending',
+            },
+            { onConflict: 'id', ignoreDuplicates: true },
+          );
+          setUser({
+            id: session.user.id,
+            email: session.user.email || '',
+            fullName: fallbackName,
+            role: 'user',
+            verificationStatus: 'pending',
+            studentId: meta.student_id || undefined,
+            phoneNumber: meta.phone_number || undefined,
+          });
         }
 
         const walletRes = await authFetch('/api/wallet/summary')

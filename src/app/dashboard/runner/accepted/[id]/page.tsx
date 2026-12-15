@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
+import { RunnerGuard } from '@/components/guards/RunnerGuard';
 import { formatCurrency } from '@/utils/pricing';
 import { LiveErrandRadar } from '@/components/maps/LiveErrandRadar';
 import { useActiveRunnerGPS } from '@/components/tracking/ActiveErrandGPSManager';
@@ -39,7 +40,7 @@ interface ErrandDetail {
 
 type IssueType = 'VENDOR_CLOSED' | 'ITEM_OUT_OF_STOCK' | 'RECIPIENT_UNREACHABLE';
 
-export default function AcceptedMissionPage() {
+function AcceptedMissionInner() {
   const params = useParams();
   const errandId = params?.id as string | undefined;
   const router = useRouter();
@@ -421,5 +422,13 @@ export default function AcceptedMissionPage() {
         </form>
       </ErModal>
     </div>
+  );
+}
+
+export default function AcceptedMissionPage() {
+  return (
+    <RunnerGuard>
+      <AcceptedMissionInner />
+    </RunnerGuard>
   );
 }

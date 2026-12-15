@@ -1,6 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { setWorkerUrl } from 'maplibre-gl';
+
+let workerConfigured = false;
+export function configureMapLibreWorker() {
+  if (workerConfigured || typeof window === 'undefined') return;
+  setWorkerUrl('/maplibre-gl-worker.mjs');
+  workerConfigured = true;
+}
 
 export interface GeoPoint {
   lat: number;

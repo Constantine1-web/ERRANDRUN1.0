@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { useAppStore } from '@/lib/store';
 import {
   isSafeRelativePath,
   normalizeLoginIntent,
@@ -61,6 +62,7 @@ function LoginFormContent() {
         password,
       });
       if (error) throw error;
+      useAppStore.getState().setUser(null);
 
       let profileRole: string | null = null;
       let verificationStatus: string | null = null;

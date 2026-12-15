@@ -12,6 +12,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { LocateFixed } from 'lucide-react';
 import {
+  configureMapLibreWorker,
   formatDistanceLabel,
   formatEtaLabel,
   formatGpsAge,
@@ -190,6 +191,7 @@ export default function LiveErrandRadarInner({
   // Initialize OpenFreeMap MapLibre instance once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    configureMapLibreWorker();
 
     const map = new MapLibreMap({
       container: containerRef.current,

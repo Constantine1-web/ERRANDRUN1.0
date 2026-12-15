@@ -6,6 +6,7 @@ import { Briefcase, Navigation } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
+import { RunnerGuard } from '@/components/guards/RunnerGuard';
 import { formatCurrency } from '@/utils/pricing';
 import {
   ErBadge,
@@ -60,7 +61,7 @@ function formatRunnerStatusLabel(status: string): string {
   }
 }
 
-export default function RunnerMyErrandsPage() {
+function RunnerMyErrandsInner() {
   const router = useRouter();
   const { user } = useAppStore();
   const [errands, setErrands] = useState<RunnerErrand[]>([]);
@@ -277,5 +278,13 @@ export default function RunnerMyErrandsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function RunnerMyErrandsPage() {
+  return (
+    <RunnerGuard>
+      <RunnerMyErrandsInner />
+    </RunnerGuard>
   );
 }

@@ -25,6 +25,7 @@ import {
 import toast from 'react-hot-toast';
 import { ErButton } from '@/components/er';
 import {
+  configureMapLibreWorker,
   getDistanceMeters,
   OPENFREEMAP_STYLES,
   UNIUYO_DEFAULT_CENTER,
@@ -363,6 +364,7 @@ export default function MapPickerInner({
   // Initialize OpenFreeMap MapLibre instance once
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+    configureMapLibreWorker();
 
     const map = new MapLibreMap({
       container: mapContainerRef.current,

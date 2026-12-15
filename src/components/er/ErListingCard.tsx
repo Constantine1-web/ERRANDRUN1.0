@@ -69,20 +69,20 @@ export function ErListingCard({
     >
       <div className="space-y-3 min-w-0">
         {/* Top Row: Eyebrow / Title left + tiny monochrome drawing right */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
             {eyebrow && (
               <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)] truncate">
                 {eyebrow}
               </p>
             )}
-            <h3 className="text-[15px] sm:text-base font-bold text-[var(--text)] leading-snug break-words">
+            <h3 className="text-[14.5px] sm:text-[15px] font-bold text-[var(--text)] leading-snug">
               {title}
             </h3>
           </div>
           <ErMiniDrawing
             name={drawing}
-            className="w-7 h-7 sm:w-8 sm:h-8 text-[var(--text-muted)] shrink-0 mt-0.5"
+            className="w-6 h-6 sm:w-7 sm:h-7 text-[var(--text-muted)] shrink-0 mt-0.5"
           />
         </div>
 
