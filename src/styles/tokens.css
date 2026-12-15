@@ -1,6 +1,6 @@
 /* =====================================================================
  * ERRANDRUN 1.0 — Design System Tokens (:root Day & [data-theme="dark"] Night)
- * Single Source of Truth — high-contrast Day/Night palette + Bricolage Grotesque.
+ * True Full-Site Day (Light) & Night (Dark) Palette — WCAG 2.2 AA verified.
  * ===================================================================== */
 
 :root {
@@ -9,24 +9,40 @@
   --font-dm-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
   --font-dm-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Core Theme Tokens (Day) */
-  --page-bg: #E8EEEC;
+  /* Core Theme Tokens (Day — genuinely light everywhere) */
+  --page-bg: #F2F6F4;
   --surface: #FFFFFF;
-  --surface-secondary: #F3F6F5;
-  --surface-hover: #EEF3F1;
+  --surface-secondary: #E8F0EC;
+  --surface-hover: #EDF3F0;
   --surface-raised: #FFFFFF;
-  --sidebar-bg: #0C1A2B;
-  --sidebar-elevated: #14263C;
-  --sidebar-card: #172B42;
-  --sidebar-text: #C5D0DA;
-  --sidebar-text-strong: #FFFFFF;
-  --border: #C4D0CA;
+  --topbar-bg: rgba(242, 246, 244, 0.92);
+
+  /* Navigation & Brand Chrome (Light in Day Mode) */
+  --sidebar-bg: #FFFFFF;
+  --sidebar-elevated: #EDF3F0;
+  --sidebar-hover: #EDF3F0;
+  --sidebar-card: #E8F0EC;
+  --sidebar-card-bg: #EDF3F0;
+  --sidebar-card-hover: #E1ECE6;
+  --sidebar-text: #445464;
+  --sidebar-text-strong: #0C1A2B;
+  --border-sidebar: #D2DDD7;
+
+  /* Landing Hero, Auth Panel & Featured Cards (Light in Day Mode) */
+  --hero-bg: #E9F1ED;
+  --hero-card: #DCE8E2;
+  --featured-bg: #EAF6EF;
+  --featured-border: #9FD8B7;
+  --featured-text: #0C1A2B;
+  --featured-muted: #3A5044;
+
+  /* Borders, Text & Semantic Statuses (Day) */
+  --border: #C7D4CE;
   --border-strong: #94A89F;
   --border-input: #A8B8B0;
-  --border-sidebar: rgba(255, 255, 255, 0.14);
-  --divider: #D6E0DB;
+  --divider: #DCE5E0;
   --text: #0C1A2B;
-  --text-muted: #465462;
+  --text-muted: #475666;
   --accent: #2AD475;
   --accent-hover: #22C168;
   --accent-text: #0C1A2B;
@@ -48,8 +64,8 @@
   --avatar-text: #FFFFFF;
   --seg-active-bg: #0C1A2B;
   --seg-active-text: #FFFFFF;
-  --skeleton-base: #D6E0DB;
-  --skeleton-shine: #E9F0EC;
+  --skeleton-base: #D9E3DE;
+  --skeleton-shine: #ECF2EF;
 
   /* Restrained Category / Status Accent Bars (Day) */
   --bar-emerald: #22C168;
@@ -77,11 +93,11 @@
   --er-radius-badge: 8px;
 
   /* Semantic Aliases for Tailwind `er-*` Utilities */
-  --er-navy: var(--sidebar-bg);
+  --er-navy: #0C1A2B;
   --er-navy-elevated: var(--sidebar-elevated);
-  --er-navy-card: var(--sidebar-card);
-  --er-navy-muted: var(--sidebar-text);
-  --er-navy-subtle: #647A8F;
+  --er-navy-card: var(--hero-card);
+  --er-navy-muted: var(--featured-muted);
+  --er-navy-subtle: var(--text-muted);
   --er-green: var(--accent);
   --er-green-hover: var(--accent-hover);
   --er-green-text: var(--link);
@@ -117,23 +133,40 @@
 }
 
 [data-theme='dark'] {
-  --page-bg: #0B1320;
-  --surface: #132033;
-  --surface-secondary: #182942;
-  --surface-hover: #1C2F4C;
-  --surface-raised: #1D314F;
-  --sidebar-bg: #060C16;
-  --sidebar-elevated: #0E1929;
-  --sidebar-card: #132033;
-  --sidebar-text: #AEBFD4;
+  /* Core Theme Tokens (Night — genuinely dark everywhere, zero collisions) */
+  --page-bg: #0A1220;
+  --surface: #132136;
+  --surface-secondary: #1A2C47;
+  --surface-hover: #1E3250;
+  --surface-raised: #203657;
+  --topbar-bg: rgba(10, 18, 32, 0.92);
+
+  /* Navigation & Brand Chrome (Deep Navy in Night Mode) */
+  --sidebar-bg: #060C17;
+  --sidebar-elevated: #101D31;
+  --sidebar-hover: #101D31;
+  --sidebar-card: #122138;
+  --sidebar-card-bg: #101D31;
+  --sidebar-card-hover: #172844;
+  --sidebar-text: #B0C2D6;
   --sidebar-text-strong: #F4F8FC;
-  --border: #2B3F5E;
-  --border-strong: #405B84;
+  --border-sidebar: #1D2E48;
+
+  /* Landing Hero, Auth Panel & Featured Cards (Distinct Dark Tiers in Night Mode) */
+  --hero-bg: #070E1B;
+  --hero-card: #1C3150;
+  --featured-bg: #0F213B;
+  --featured-border: #34537F;
+  --featured-text: #F4F8FC;
+  --featured-muted: #B0C2D6;
+
+  /* Borders, Text & Semantic Statuses (Night) */
+  --border: #2B4163;
+  --border-strong: #43608B;
   --border-input: #3B547A;
-  --border-sidebar: #1B2B44;
-  --divider: #233550;
+  --divider: #243754;
   --text: #F4F8FC;
-  --text-muted: #AEBFD4;
+  --text-muted: #B0C2D6;
   --accent: #2AD475;
   --accent-hover: #22C168;
   --accent-text: #091522;
@@ -172,6 +205,6 @@
   --backdrop: rgba(3, 7, 14, 0.68);
 
   --er-navy: #091522;
-  --er-navy-subtle: #AEBFD4;
+  --er-navy-subtle: #B0C2D6;
   --er-text-inverse: #F4F8FC;
 }

@@ -196,7 +196,7 @@ function SignupFormContent() {
               aria-checked={role === 'user'}
               onClick={() => setRole('user')}
               className={`min-h-[44px] text-sm font-semibold transition-colors ${
-                role === 'user' ? 'bg-er-navy text-er-inverse' : 'text-er-text hover:bg-er-surface-hover'
+                role === 'user' ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]' : 'text-er-text hover:bg-er-surface-hover'
               }`}
             >
               Requester
@@ -207,7 +207,7 @@ function SignupFormContent() {
               aria-checked={role === 'runner'}
               onClick={() => setRole('runner')}
               className={`min-h-[44px] text-sm font-semibold transition-colors ${
-                role === 'runner' ? 'bg-er-navy text-er-inverse' : 'text-er-text hover:bg-er-surface-hover'
+                role === 'runner' ? 'bg-[var(--seg-active-bg)] text-[var(--seg-active-text)]' : 'text-er-text hover:bg-er-surface-hover'
               }`}
             >
               Campus Runner

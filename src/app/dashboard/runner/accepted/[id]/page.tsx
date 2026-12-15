@@ -225,16 +225,16 @@ export default function AcceptedMissionPage() {
         <p className="text-xs font-mono text-er-muted">{shortCode}</p>
       </div>
 
-      {/* Navy Payout Summary */}
+      {/* Featured Payout Summary */}
       <ErCard variant="navy" padding="lg" className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-er-navy-muted">Runner Delivery Payout (80%)</p>
-          <p className="font-mono text-3xl font-bold text-er-inverse mt-1">{formatCurrency(deliveryPayout)}</p>
+          <p className="text-xs text-[var(--featured-muted)]">Runner Delivery Payout (80%)</p>
+          <p className="font-mono text-3xl font-bold text-[var(--featured-text)] mt-1">{formatCurrency(deliveryPayout)}</p>
         </div>
         {itemBudget > 0 && (
           <div className="text-right">
-            <p className="text-xs text-er-navy-muted">Item Purchase Escrow</p>
-            <p className="font-mono text-xl font-bold text-er-green mt-1">{formatCurrency(itemBudget)}</p>
+            <p className="text-xs text-[var(--featured-muted)]">Item Purchase Escrow</p>
+            <p className="font-mono text-xl font-bold text-[var(--link)] mt-1">{formatCurrency(itemBudget)}</p>
           </div>
         )}
       </ErCard>

@@ -292,8 +292,8 @@ export default function MessagesPage() {
                           key={m.id}
                           className={`max-w-[80%] rounded-er-control px-4 py-2.5 text-sm ${
                             isMe
-                              ? 'ml-auto bg-er-navy text-er-inverse'
-                              : 'bg-er-bg text-er-text border border-er-border'
+                              ? 'ml-auto bg-[var(--accent)] text-[var(--accent-text)] font-medium'
+                              : 'bg-[var(--surface-secondary)] text-er-text border border-er-border'
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>

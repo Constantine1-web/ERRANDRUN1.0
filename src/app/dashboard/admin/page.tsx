@@ -500,7 +500,7 @@ export default function AdminDashboard() {
             type="button"
             aria-label="Close navigation menu"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control text-[var(--sidebar-text)] hover:text-er-inverse"
+            className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)]"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -523,7 +523,7 @@ export default function AdminDashboard() {
                   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
-                    : 'text-[var(--sidebar-text)] hover:text-er-inverse hover:bg-[var(--sidebar-hover)]',
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)]',
                 ].join(' ')}
               >
                 <span>{item.label}</span>
@@ -548,7 +548,7 @@ export default function AdminDashboard() {
                     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-text)] font-bold'
-                      : 'text-[var(--sidebar-text)] hover:text-er-inverse hover:bg-[var(--sidebar-hover)]',
+                      : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)]',
                   ].join(' ')}
                 >
                   <span>{item.label}</span>
@@ -564,7 +564,7 @@ export default function AdminDashboard() {
         className="block rounded-er-card bg-[var(--sidebar-card-bg)] border border-[var(--accent)]/60 p-4 hover:bg-[var(--sidebar-card-hover)] transition-colors"
       >
         <p className="text-[13px] text-[var(--sidebar-text)]">Student view</p>
-        <p className="text-[15px] font-bold text-er-inverse mt-0.5">Back to campus app</p>
+        <p className="text-[15px] font-bold text-[var(--sidebar-text-strong)] mt-0.5">Back to campus app</p>
       </Link>
     </div>
   );
@@ -640,8 +640,8 @@ export default function AdminDashboard() {
                 {/* 4 KPI Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <ErCard variant="navy" padding="md">
-                    <p className="text-xs font-medium text-er-navy-muted">Held in escrow</p>
-                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-er-inverse mt-2">
+                    <p className="text-xs font-medium text-[var(--featured-muted)]">Held in escrow</p>
+                    <p className="font-mono text-2xl sm:text-[28px] font-bold text-[var(--featured-text)] mt-2">
                       {loadingStats ? <ErSkeleton className="h-8 w-28" /> : formatCurrency(heldInEscrow)}
                     </p>
                   </ErCard>

@@ -122,8 +122,8 @@ export function ErShell({
                 className={[
                   'flex items-center min-h-[44px] px-4 rounded-er-control text-[15px] transition-colors',
                   active
-                    ? 'bg-er-green text-er-navy font-semibold'
-                    : 'text-er-navy-muted hover:text-er-inverse hover:bg-er-navy-elevated font-medium',
+                    ? 'bg-[var(--accent)] text-[var(--accent-text)] font-semibold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)] font-medium',
                 ].join(' ')}
               >
                 {item.label}
@@ -138,7 +138,7 @@ export function ErShell({
             <button
               type="button"
               onClick={() => onModeSwitch('runner')}
-              className="w-full text-left rounded-er-card bg-[var(--sidebar-elevated)] hover:bg-[var(--sidebar-card)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+              className="w-full text-left rounded-er-card bg-[var(--sidebar-card-bg)] hover:bg-[var(--sidebar-card-hover)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
               <span className="block text-xs text-[var(--sidebar-text)]">Earn on campus</span>
               <span className="block text-[15px] font-bold text-[var(--sidebar-text-strong)] mt-0.5">Switch Now</span>
@@ -147,7 +147,7 @@ export function ErShell({
             <button
               type="button"
               onClick={onToggleRunnerOnline}
-              className="w-full text-left rounded-er-card bg-[var(--sidebar-elevated)] hover:bg-[var(--sidebar-card)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+              className="w-full text-left rounded-er-card bg-[var(--sidebar-card-bg)] hover:bg-[var(--sidebar-card-hover)] border border-[var(--accent)] px-4 py-3.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             >
               <span className="block text-[15px] font-semibold text-[var(--sidebar-text-strong)]">
                 {isRunnerOnline ? 'Go offline' : 'Go online'}
@@ -174,7 +174,7 @@ export function ErShell({
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control text-er-navy-muted hover:text-er-inverse"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-er-control text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -189,7 +189,9 @@ export function ErShell({
                     onClick={() => setMobileMenuOpen(false)}
                     className={[
                       'flex items-center min-h-[44px] px-4 rounded-er-control text-[15px]',
-                      active ? 'bg-er-green text-er-navy font-semibold' : 'text-er-navy-muted hover:text-er-inverse font-medium',
+                      active
+                        ? 'bg-[var(--accent)] text-[var(--accent-text)] font-semibold'
+                        : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)] font-medium',
                     ].join(' ')}
                   >
                     {item.label}
@@ -203,8 +205,8 @@ export function ErShell({
                   className={[
                     'flex items-center gap-2 min-h-[44px] px-4 rounded-er-control text-[15px]',
                     pathname === '/dashboard/profile'
-                      ? 'bg-er-green text-er-navy font-semibold'
-                      : 'text-er-navy-muted hover:text-er-inverse font-medium',
+                      ? 'bg-[var(--accent)] text-[var(--accent-text)] font-semibold'
+                      : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] hover:bg-[var(--sidebar-hover)] font-medium',
                   ].join(' ')}
                 >
                   <User className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -219,7 +221,7 @@ export function ErShell({
                   setMobileMenuOpen(false);
                   onModeSwitch(mode === 'requester' ? 'runner' : 'requester');
                 }}
-                className="w-full text-left rounded-er-card bg-er-navy-elevated px-4 py-3.5 text-sm font-semibold text-er-inverse"
+                className="w-full text-left rounded-er-card bg-[var(--sidebar-card-bg)] hover:bg-[var(--sidebar-card-hover)] border border-[var(--border-sidebar)] px-4 py-3.5 text-sm font-semibold text-[var(--sidebar-text-strong)]"
               >
                 {mode === 'requester' ? 'Switch to Runner mode' : 'Switch to Request mode'}
               </button>
@@ -386,8 +388,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/user' ? 'page' : undefined}
                 className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/user'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <Home className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -398,8 +400,8 @@ export function ErShell({
                 aria-current={pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new' ? 'page' : undefined}
                 className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname?.startsWith('/dashboard/errands') && pathname !== '/dashboard/errands/new'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <ListChecks className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -407,7 +409,7 @@ export function ErShell({
               </Link>
               <Link
                 href="/dashboard/errands/new"
-                className="min-h-[44px] px-2 sm:px-3 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center gap-1 text-xs font-bold whitespace-nowrap er-btn-primary"
+                className="min-h-[44px] px-2 sm:px-3 rounded-er-control bg-[var(--accent)] text-[var(--accent-text)] inline-flex items-center justify-center gap-1 text-xs font-bold whitespace-nowrap er-btn-primary"
               >
                 <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 New
@@ -417,8 +419,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
                 className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/wallet'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <Wallet className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -429,8 +431,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
                 className={`relative min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/messages'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <MessageSquare className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -449,8 +451,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/runner' ? 'page' : undefined}
                 className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/runner'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <Compass className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -469,8 +471,8 @@ export function ErShell({
                   pathname?.startsWith('/dashboard/runner/tasks') ||
                   pathname?.startsWith('/dashboard/runner/accepted') ||
                   pathname?.startsWith('/dashboard/runner/track')
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <ListChecks className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -479,7 +481,7 @@ export function ErShell({
               <button
                 type="button"
                 onClick={onToggleRunnerOnline}
-                className="min-h-[44px] px-1.5 sm:px-3 rounded-er-control bg-er-green text-er-navy inline-flex items-center justify-center text-[11px] sm:text-xs font-bold whitespace-nowrap er-btn-primary"
+                className="min-h-[44px] px-1.5 sm:px-3 rounded-er-control bg-[var(--accent)] text-[var(--accent-text)] inline-flex items-center justify-center text-[11px] sm:text-xs font-bold whitespace-nowrap er-btn-primary"
               >
                 {isRunnerOnline ? 'On duty' : 'Online'}
               </button>
@@ -488,8 +490,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/wallet' ? 'page' : undefined}
                 className={`min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/wallet'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <Wallet className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />
@@ -500,8 +502,8 @@ export function ErShell({
                 aria-current={pathname === '/dashboard/messages' ? 'page' : undefined}
                 className={`relative min-h-[44px] px-1 flex flex-col items-center justify-center text-[11px] leading-tight whitespace-nowrap transition-colors ${
                   pathname === '/dashboard/messages'
-                    ? 'text-[var(--accent)] font-bold'
-                    : 'text-er-navy-muted hover:text-er-inverse font-medium'
+                    ? 'text-[var(--link)] font-bold'
+                    : 'text-[var(--sidebar-text)] hover:text-[var(--sidebar-text-strong)] font-medium'
                 }`}
               >
                 <MessageSquare className="w-4 h-4 mb-1 shrink-0" aria-hidden="true" />

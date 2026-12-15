@@ -36,25 +36,6 @@
     font-family: var(--font-heading);
   }
 
-  /* Smooth colour transitions only after first paint (never on page load) */
-  @media (prefers-reduced-motion: no-preference) {
-    html.theme-ready body,
-    html.theme-ready aside,
-    html.theme-ready header,
-    html.theme-ready nav,
-    html.theme-ready main,
-    html.theme-ready div,
-    html.theme-ready button,
-    html.theme-ready a,
-    html.theme-ready input,
-    html.theme-ready textarea,
-    html.theme-ready select {
-      transition-property: background-color, color, border-color;
-      transition-duration: 200ms;
-      transition-timing-function: ease;
-    }
-  }
-
   * {
     box-sizing: border-box;
   }

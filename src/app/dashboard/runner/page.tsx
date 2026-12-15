@@ -193,8 +193,8 @@ function RunnerDashboardInner() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <ErCard variant="navy" padding="lg" className="space-y-4">
           <div>
-            <p className="text-xs font-medium text-er-navy-muted">Available balance</p>
-            <p className="font-mono text-3xl sm:text-[34px] font-bold text-er-inverse mt-2">
+            <p className="text-xs font-medium text-[var(--featured-muted)]">Available balance</p>
+            <p className="font-mono text-3xl sm:text-[34px] font-bold text-[var(--featured-text)] mt-2">
               {formatCurrency(availableBalance)}
             </p>
           </div>

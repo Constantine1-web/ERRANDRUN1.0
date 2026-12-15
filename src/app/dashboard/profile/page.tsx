@@ -132,10 +132,10 @@ export default function ProfilePage() {
         <ErSkeletonFormCard fields={4} />
       ) : (
         <div className="space-y-5">
-          {/* Navy Digital Passport Card */}
+          {/* Digital Passport Card */}
           <ErCard variant="navy" padding="lg" className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-er-green">
+              <div className="flex items-center gap-2 text-[var(--link)]">
                 <GraduationCap className="w-5 h-5" aria-hidden="true" />
                 <span className="text-xs font-mono font-bold uppercase tracking-wider">
                   UniUyo Student Passport
@@ -148,33 +148,33 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="w-16 h-16 rounded-er-card bg-[var(--sidebar-elevated)] border border-[var(--border-sidebar)] text-er-inverse font-bold text-xl flex items-center justify-center shrink-0">
+              <div className="w-16 h-16 rounded-er-card bg-[var(--avatar-bg)] border border-[var(--featured-border)] text-[var(--avatar-text)] font-bold text-xl flex items-center justify-center shrink-0">
                 {initials}
               </div>
               <div className="space-y-1 min-w-0">
-                <h2 className="text-2xl font-bold text-er-inverse truncate">
+                <h2 className="text-2xl font-bold text-[var(--featured-text)] truncate">
                   {profile?.full_name || user?.fullName || 'Student'}
                 </h2>
-                <p className="font-mono text-sm text-er-green">
+                <p className="font-mono text-sm font-semibold text-[var(--link)]">
                   {profile?.student_id || 'Matric number not set'}
                 </p>
-                <p className="text-xs text-er-navy-muted capitalize">
+                <p className="text-xs text-[var(--featured-muted)] capitalize">
                   Role: {profile?.role || 'student'}
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--border-sidebar)]">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-[var(--featured-border)]">
               <div>
-                <p className="text-xs text-er-navy-muted">Trust Rating</p>
-                <p className="font-mono text-lg font-bold text-er-inverse mt-1 flex items-center gap-1.5">
-                  <Star className="w-4 h-4 text-er-green fill-current" aria-hidden="true" />
+                <p className="text-xs text-[var(--featured-muted)]">Trust Rating</p>
+                <p className="font-mono text-lg font-bold text-[var(--featured-text)] mt-1 flex items-center gap-1.5">
+                  <Star className="w-4 h-4 text-[var(--link)] fill-current" aria-hidden="true" />
                   {Number(profile?.rating || 5).toFixed(1)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-er-navy-muted">Status</p>
-                <p className="text-sm font-bold text-er-inverse mt-1.5 capitalize">
+                <p className="text-xs text-[var(--featured-muted)]">Status</p>
+                <p className="text-sm font-bold text-[var(--featured-text)] mt-1.5 capitalize">
                   {profile?.verification_status || 'pending'}
                 </p>
               </div>

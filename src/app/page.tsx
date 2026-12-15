@@ -26,33 +26,33 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-er-bg text-er-text flex flex-col">
-      {/* Navy Top Header + Hero */}
-      <div className="bg-er-navy text-er-inverse">
+      {/* Theme-Adaptive Top Header + Hero (Light in Day Mode, Midnight Navy in Night Mode) */}
+      <div className="bg-[var(--hero-bg)] text-er-text border-b border-er-border">
         <header className="max-w-[1160px] mx-auto px-4 sm:px-8 h-20 flex items-center justify-between gap-3">
           <Link href="/" className="inline-flex items-center shrink-0">
-            <Wordmark spaced={false} className="whitespace-nowrap" />
+            <Wordmark spaced={false} tone="surface" className="whitespace-nowrap" />
           </Link>
 
-          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-8 text-sm font-medium text-er-navy-muted">
-            <a href="#how-it-works" className="hover:text-er-inverse transition-colors">
+          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-8 text-sm font-medium text-er-muted">
+            <a href="#how-it-works" className="hover:text-er-text transition-colors">
               How it Works
             </a>
-            <a href="#services" className="hover:text-er-inverse transition-colors">
+            <a href="#services" className="hover:text-er-text transition-colors">
               Services
             </a>
-            <Link href="/become-a-runner" className="hover:text-er-inverse transition-colors">
+            <Link href="/become-a-runner" className="hover:text-er-text transition-colors">
               For Runners
             </Link>
           </nav>
 
           <div className="hidden md:flex items-center gap-4">
-            <ThemeToggle variant="icon" />
-            <Link href="/login" className="text-sm font-semibold text-er-inverse hover:text-er-green transition-colors">
+            <ThemeToggle variant="segmented" />
+            <Link href="/login" className="text-sm font-semibold text-er-text hover:text-er-green-text transition-colors">
               Sign in
             </Link>
             <Link
               href="/signup"
-              className="min-h-[42px] px-5 rounded-er-control bg-er-green text-er-navy font-semibold text-sm inline-flex items-center hover:bg-er-green-hover transition-colors"
+              className="min-h-[42px] px-5 rounded-er-control bg-er-green text-[var(--accent-text)] font-semibold text-sm inline-flex items-center hover:bg-er-green-hover transition-colors"
             >
               Get started
             </Link>
@@ -65,7 +65,7 @@ export default function LandingPage() {
               aria-label="Toggle menu"
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="min-h-[44px] px-4 rounded-er-control border border-er-navy-elevated text-sm font-semibold text-er-inverse whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-4 rounded-er-control border border-er-border bg-er-surface text-sm font-semibold text-er-text whitespace-nowrap shrink-0"
             >
               {mobileMenuOpen ? 'Close' : 'Menu'}
             </button>
@@ -73,19 +73,19 @@ export default function LandingPage() {
         </header>
 
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-er-navy-elevated px-5 py-4 space-y-3">
-            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm text-er-navy-muted">
+          <div className="md:hidden border-t border-er-border bg-er-surface px-5 py-4 space-y-3">
+            <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm text-er-muted hover:text-er-text">
               How it Works
             </a>
-            <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm text-er-navy-muted">
+            <a href="#services" onClick={() => setMobileMenuOpen(false)} className="block py-2 text-sm text-er-muted hover:text-er-text">
               Services
             </a>
-            <Link href="/login" className="block py-2 text-sm font-semibold text-er-inverse">
+            <Link href="/login" className="block py-2 text-sm font-semibold text-er-text">
               Sign in
             </Link>
             <Link
               href="/signup"
-              className="min-h-[44px] w-full rounded-er-control bg-er-green text-er-navy font-semibold text-sm inline-flex items-center justify-center"
+              className="min-h-[44px] w-full rounded-er-control bg-er-green text-[var(--accent-text)] font-semibold text-sm inline-flex items-center justify-center"
             >
               Get started
             </Link>
@@ -96,25 +96,25 @@ export default function LandingPage() {
         <section className="max-w-[1160px] mx-auto px-5 sm:px-8 pt-10 pb-16 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-6 space-y-6">
             <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-tight leading-[1.06]">
-              <span className="block text-er-inverse">Your campus.</span>
-              <span className="block text-er-inverse">Your errands.</span>
-              <span className="block text-er-green">Already handled.</span>
+              <span className="block text-er-text">Your campus.</span>
+              <span className="block text-er-text">Your errands.</span>
+              <span className="block text-[var(--link)]">Already handled.</span>
             </h1>
 
-            <p className="text-[16px] text-er-navy-muted max-w-md leading-relaxed">
+            <p className="text-[16px] text-er-muted max-w-md leading-relaxed">
               From cafeteria pickups to faculty deliveries, get a verified student Runner to handle the run.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href="/signup?role=user"
-                className="min-h-[46px] px-6 rounded-er-control bg-er-green text-er-navy font-semibold text-[15px] inline-flex items-center hover:bg-er-green-hover transition-colors"
+                className="min-h-[46px] px-6 rounded-er-control bg-er-green text-[var(--accent-text)] font-semibold text-[15px] inline-flex items-center hover:bg-er-green-hover transition-colors"
               >
                 Request an Errand
               </Link>
               <Link
                 href="/signup?role=runner"
-                className="min-h-[46px] px-6 rounded-er-control border border-er-navy-subtle text-er-inverse font-semibold text-[15px] inline-flex items-center hover:bg-er-navy-elevated transition-colors"
+                className="min-h-[46px] px-6 rounded-er-control border border-er-border-strong bg-er-surface text-er-text font-semibold text-[15px] inline-flex items-center hover:bg-er-surface-hover transition-colors"
               >
                 Earn as a Runner
               </Link>
@@ -122,8 +122,8 @@ export default function LandingPage() {
           </div>
 
           <div className="lg:col-span-6">
-            <div className="rounded-er-card bg-er-navy-card border border-er-navy-elevated p-5 sm:p-6 min-h-[290px] flex flex-col justify-between">
-              <p className="text-xs text-er-navy-muted text-right">
+            <div className="rounded-er-card bg-[var(--hero-card)] border border-er-border p-5 sm:p-6 min-h-[290px] flex flex-col justify-between shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-er-muted text-right">
                 UniUyo Main Campus · Verified Student Network
               </p>
 
@@ -277,12 +277,12 @@ export default function LandingPage() {
         </div>
 
         <ErCard variant="navy" padding="lg" className="lg:col-span-5 space-y-4">
-          <h2 className="text-2xl font-bold text-er-inverse leading-snug">
+          <h2 className="text-2xl font-bold text-[var(--featured-text)] leading-snug">
             Built for students.
             <br />
             Run by peers.
           </h2>
-          <p className="text-sm text-er-navy-muted leading-relaxed">
+          <p className="text-sm text-[var(--featured-muted)] leading-relaxed">
             Every Runner is a verified student. Payments stay in escrow until you confirm delivery.
           </p>
           <div className="pt-1">
@@ -295,7 +295,7 @@ export default function LandingPage() {
 
       {/* Bottom Trust Bar */}
       <footer className="max-w-[1160px] mx-auto w-full px-5 sm:px-8 pb-12 mt-auto">
-        <div className="rounded-er-card bg-er-navy text-er-inverse px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium">
+        <div className="rounded-er-card bg-[var(--featured-bg)] text-[var(--featured-text)] border border-[var(--featured-border)] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-semibold">
           <span>• Verified student Runners</span>
           <span>• Escrow-protected payments</span>
           <span>• Fast, reliable service</span>

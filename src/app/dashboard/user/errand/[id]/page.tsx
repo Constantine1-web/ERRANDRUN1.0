@@ -378,13 +378,13 @@ export default function ErrandDetailPage() {
           {/* Arrival-Gated DELIVERY PIN Card */}
           {isArrived && pinDigits ? (
             <ErCard variant="navy" padding="lg" className="space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-er-navy-muted">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--featured-muted)]">
                 DELIVERY PIN
               </p>
-              <p className="font-mono text-4xl font-bold tracking-[0.18em] text-er-inverse">
+              <p className="font-mono text-4xl font-bold tracking-[0.18em] text-[var(--featured-text)]">
                 {pinDigits}
               </p>
-              <p className="text-xs text-er-navy-muted leading-relaxed">
+              <p className="text-xs text-[var(--featured-muted)] leading-relaxed">
                 Your Runner has arrived. Share this code only after receiving your item — this releases escrow payment.
               </p>
               <ErButton variant="primary" size="sm" onClick={handleCopyPin}>
@@ -418,7 +418,7 @@ export default function ErrandDetailPage() {
                       className="w-11 h-11 rounded-full object-cover border border-er-border shrink-0"
                     />
                   ) : (
-                    <div className="w-11 h-11 rounded-full bg-er-navy text-er-inverse flex items-center justify-center text-sm font-bold shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-[var(--avatar-bg)] text-[var(--avatar-text)] flex items-center justify-center text-sm font-bold shrink-0">
                       {runnerInitials}
                     </div>
                   )}

@@ -9,8 +9,8 @@ interface ErCardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const VARIANT_CLASSES: Record<ErCardVariant, string> = {
   default: 'bg-er-surface text-er-text border border-er-border shadow-[var(--shadow-card)]',
-  navy: 'bg-[var(--sidebar-bg)] text-[var(--sidebar-text-strong)] border border-[var(--border)] shadow-[var(--shadow-card)]',
-  green: 'bg-er-green text-er-navy border border-transparent shadow-[var(--shadow-card)]',
+  navy: 'bg-[var(--featured-bg)] text-[var(--featured-text)] border border-[var(--featured-border)] shadow-[var(--shadow-card)]',
+  green: 'bg-er-green text-[var(--accent-text)] border border-transparent shadow-[var(--shadow-card)]',
 };
 
 const PADDING_CLASSES = {

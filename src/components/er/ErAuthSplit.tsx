@@ -19,22 +19,22 @@ export function ErAuthSplit({
   children,
 }: ErAuthSplitProps) {
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-er-bg">
-      {/* Left Navy Brand Panel */}
-      <aside className="bg-[var(--sidebar-bg)] text-er-inverse border-b lg:border-b-0 lg:border-r border-[var(--border-sidebar)] p-8 sm:p-12 lg:p-14 flex flex-col justify-between gap-10">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-er-bg text-er-text">
+      {/* Left Brand Panel (light in Day Mode, deep midnight in Night Mode) */}
+      <aside className="bg-[var(--hero-bg)] text-er-text border-b lg:border-b-0 lg:border-r border-er-border p-8 sm:p-12 lg:p-14 flex flex-col justify-between gap-10">
         <Link href="/" className="inline-flex items-center w-fit">
-          <Wordmark spaced={false} />
+          <Wordmark spaced={false} tone="surface" />
         </Link>
 
         <div className="max-w-md space-y-4 py-4">
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.08] whitespace-pre-line">
-            <span className="text-er-inverse block">{headlineTop}</span>
-            <span className="text-er-green block">{headlineAccent}</span>
+            <span className="text-er-text block">{headlineTop}</span>
+            <span className="text-[var(--link)] block">{headlineAccent}</span>
           </h1>
-          <p className="text-[15px] text-er-navy-muted leading-relaxed">{description}</p>
+          <p className="text-[15px] text-er-muted leading-relaxed">{description}</p>
         </div>
 
-        <p className="text-sm text-er-navy-subtle">{footerCaption}</p>
+        <p className="text-sm text-er-muted">{footerCaption}</p>
       </aside>
 
       {/* Right Form Panel */}
