@@ -21,7 +21,6 @@ export default function DashboardLayout({
 
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [isRunnerOnline, setIsRunnerOnline] = useState(true);
-  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useSessionTracker();
 
@@ -148,16 +147,6 @@ export default function DashboardLayout({
             .maybeSingle();
           setWalletBalance(wallet ? Number(wallet.balance || 0) : 0);
         }
-
-        const { count } = await supabase
-          .from('notifications')
-          .select('id', { count: 'exact', head: true })
-          .eq('recipient_user_id', session.user.id)
-          .eq('is_read', false);
-
-        if (typeof count === 'number') {
-          setUnreadMessages(count);
-        }
       } catch (err) {
         console.warn('DashboardLayout session sync warning:', err);
         setWalletBalance((prev) => (prev === null ? 0 : prev));
@@ -235,9 +224,10 @@ export default function DashboardLayout({
     <ErShell
       mode={activeMode}
       onModeSwitch={handleModeSwitch}
+      userId={user?.id}
       walletBalance={walletBalance}
       userInitials={initials}
-      unreadMessages={unreadMessages}
+      unreadMessages={0}
       isRunnerOnline={isRunnerOnline}
       onToggleRunnerOnline={handleToggleRunnerOnline}
     >

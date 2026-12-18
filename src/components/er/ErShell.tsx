@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Wordmark } from './Wordmark';
 import { ErSkeleton } from './ErSkeleton';
+import { ErNotificationBell } from './ErNotificationBell';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { formatCurrency } from '@/utils/pricing';
 
@@ -24,6 +25,7 @@ export type ShellMode = 'requester' | 'runner';
 export interface ErShellProps {
   mode: ShellMode;
   onModeSwitch: (target: ShellMode) => void;
+  userId?: string;
   walletBalance?: number | null;
   userInitials?: string;
   unreadMessages?: number;
@@ -43,6 +45,7 @@ interface NavItem {
 export function ErShell({
   mode,
   onModeSwitch,
+  userId,
   walletBalance = 0,
   userInitials = 'ER',
   unreadMessages = 0,
@@ -306,6 +309,9 @@ export function ErShell({
                     </Link>
                   )}
                 </div>
+
+                {/* Notifications Bell (always visible on mobile & desktop, 44px touch target) */}
+                <ErNotificationBell userId={userId} mode={mode} />
 
                 {/* User Initials Avatar (hidden on mobile requester view; retained for runner & desktop) */}
                 <Link

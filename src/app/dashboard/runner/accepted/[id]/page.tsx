@@ -15,6 +15,7 @@ import {
   ErBanner,
   ErButton,
   ErCard,
+  ErFileInput,
   ErFormField,
   ErInput,
   ErModal,
@@ -51,8 +52,19 @@ function AcceptedMissionInner() {
   const [phase, setPhase] = useState<'pickup' | 'in_transit' | 'arrived' | 'completed'>('pickup');
   const [pin, setPin] = useState('');
   const [actualItemCost, setActualItemCost] = useState('');
-  const [receiptPhotoUrl, setReceiptPhotoUrl] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!receiptFile) {
+      setReceiptPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(receiptFile);
+    setReceiptPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [receiptFile]);
 
   // Quick-issue modal (Phase 4 API)
   const [issueModalType, setIssueModalType] = useState<IssueType | null>(null);
@@ -70,7 +82,6 @@ function AcceptedMissionInner() {
       if (data) {
         setErrand(data);
         if (data.actual_item_cost) setActualItemCost(String(data.actual_item_cost));
-        if (data.receipt_photo_url) setReceiptPhotoUrl(data.receipt_photo_url);
         if (data.status === 'in_progress') setPhase('in_transit');
         if (data.status === 'arrived') setPhase('arrived');
         if (data.status === 'completed') setPhase('completed');
@@ -93,18 +104,27 @@ function AcceptedMissionInner() {
     setSubmitting(true);
     try {
       if (budget > 0) {
+        const formData = new FormData();
+        formData.append('errandId', errandId);
+        formData.append('actualItemCost', String(parsedCost));
+        if (receiptFile) {
+          formData.append('receiptFile', receiptFile);
+        }
+
         const res = await authFetch('/api/errands/receipt', {
           method: 'POST',
-          body: JSON.stringify({
-            errandId,
-            actualItemCost: parsedCost,
-            receiptPhotoUrl: receiptPhotoUrl.trim(),
-          }),
+          body: formData,
         });
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json?.error || 'Could not save receipt');
         setErrand((prev) =>
-          prev ? { ...prev, actual_item_cost: parsedCost, receipt_photo_url: receiptPhotoUrl.trim() || undefined } : prev
+          prev
+            ? {
+                ...prev,
+                actual_item_cost: parsedCost,
+                receipt_photo_url: json.errand?.receipt_photo_url || prev.receipt_photo_url,
+              }
+            : prev,
         );
       }
 
@@ -295,14 +315,46 @@ function AcceptedMissionInner() {
                     required
                   />
                 </ErFormField>
-                <ErFormField id="receipt-photo-url" label="Receipt photo URL (optional)">
-                  <ErInput
-                    id="receipt-photo-url"
-                    type="url"
-                    value={receiptPhotoUrl}
-                    onChange={(e) => setReceiptPhotoUrl(e.target.value)}
-                    placeholder="https://..."
+                <ErFormField
+                  id="receipt-photo-file"
+                  label="Receipt or item photo (optional)"
+                  hint="JPEG, PNG, or WebP up to 5MB"
+                >
+                  <ErFileInput
+                    id="receipt-photo-file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      if (file && file.size > 5 * 1024 * 1024) {
+                        toast.error('Receipt photo must be 5 MB or smaller.');
+                        e.target.value = '';
+                        return;
+                      }
+                      setReceiptFile(file);
+                    }}
                   />
+                  {receiptPreview && (
+                    <div className="mt-2 rounded-er-control border border-er-border bg-[var(--surface-secondary)] p-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={receiptPreview}
+                          alt="Selected receipt preview"
+                          className="w-12 h-12 rounded object-cover border border-er-border shrink-0"
+                        />
+                        <span className="text-xs font-medium text-er-text truncate">
+                          {receiptFile?.name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReceiptFile(null)}
+                        className="text-xs font-semibold text-er-danger hover:underline shrink-0 px-2 py-1"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </ErFormField>
               </div>
             </div>

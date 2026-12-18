@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
+import { authFetch } from '@/lib/apiClient';
 import { useAppStore } from '@/lib/store';
 import toast from 'react-hot-toast';
 import { GraduationCap, LogOut, Mail, Phone, Star, Edit3 } from 'lucide-react';
@@ -22,6 +23,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const { user, updateUserProfile, logout } = useAppStore();
   const [profile, setProfile] = useState<any>(null);
+  const [avatarSignedUrl, setAvatarSignedUrl] = useState<string | null>(null);
+  const [accountEmail, setAccountEmail] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -30,10 +33,23 @@ export default function ProfilePage() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
+        const res = await authFetch('/api/profile/me');
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success) {
+          if (json.profile) {
+            setProfile(json.profile);
+            setFormData(json.profile);
+          }
+          if (json.avatarSignedUrl) setAvatarSignedUrl(json.avatarSignedUrl);
+          if (json.email) setAccountEmail(json.email);
+          return;
+        }
+
         let uid = user?.id;
         if (!uid) {
           const { data: { user: authUser } } = await supabase.auth.getUser();
           uid = authUser?.id;
+          if (authUser?.email) setAccountEmail(authUser.email);
         }
         if (!uid) return;
 
@@ -148,9 +164,17 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="w-16 h-16 rounded-er-card bg-[var(--avatar-bg)] border border-[var(--featured-border)] text-[var(--avatar-text)] font-bold text-xl flex items-center justify-center shrink-0">
-                {initials}
-              </div>
+              {avatarSignedUrl ? (
+                <img
+                  src={avatarSignedUrl}
+                  alt={`${profile?.full_name || 'Verified student'} portrait`}
+                  className="w-16 h-16 rounded-er-card object-cover border border-[var(--featured-border)] shrink-0"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-er-card bg-[var(--avatar-bg)] border border-[var(--featured-border)] text-[var(--avatar-text)] font-bold text-xl flex items-center justify-center shrink-0">
+                  {initials}
+                </div>
+              )}
               <div className="space-y-1 min-w-0">
                 <h2 className="text-2xl font-bold text-[var(--featured-text)] truncate">
                   {profile?.full_name || user?.fullName || 'Student'}
@@ -160,6 +184,9 @@ export default function ProfilePage() {
                 </p>
                 <p className="text-xs text-[var(--featured-muted)] capitalize">
                   Role: {profile?.role || 'student'}
+                  {profile?.role === 'runner' && avatarSignedUrl
+                    ? ' · Photo synced from approved Runner ID check'
+                    : ''}
                 </p>
               </div>
             </div>
@@ -198,7 +225,7 @@ export default function ProfilePage() {
                 <span className="text-er-muted inline-flex items-center gap-2">
                   <Mail className="w-4 h-4" aria-hidden="true" /> Email
                 </span>
-                <span className="font-medium text-er-text">{user?.email || 'Not set'}</span>
+                <span className="font-medium text-er-text">{accountEmail || user?.email || 'Not set'}</span>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
                 <span className="text-er-muted inline-flex items-center gap-2">

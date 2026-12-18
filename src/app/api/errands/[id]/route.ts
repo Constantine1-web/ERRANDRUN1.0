@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, requireAuth } from '@/lib/serverAuth';
+import {
+  RECEIPT_BUCKET,
+  resolveSignedStorageUrl,
+  VERIFICATION_BUCKET,
+} from '@/lib/storageUrls';
 
 const SAFE_ERRAND_SELECT =
   'id, requester_id, runner_id, category, title, description, pickup_location, delivery_location, pickup_coordinates, delivery_coordinates, base_fee, distance_surcharge, queue_complexity_fee, weather_surge, urgency_multiplier, total_fee, platform_fee, runner_amount, item_budget, actual_item_cost, receipt_photo_url, status, priority, dropoff_photo_url, pickup_photo_url, estimated_completion_time, actual_completion_time, arrived_at, pin_used_at, notes, created_at, updated_at';
@@ -43,7 +48,7 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
-    // Fetch assigned runner public profile (including avatar_url for identification)
+    // Fetch assigned runner public profile (resolving verified private selfie via signed URL)
     let runner = null;
     if (errand.runner_id) {
       const { data: runnerData } = await adminSupabase
@@ -51,8 +56,32 @@ export async function GET(
         .select('id, full_name, student_id, phone_number, rating, total_errands, avatar_url, verification_status')
         .eq('id', errand.runner_id)
         .maybeSingle();
-      if (runnerData) runner = runnerData;
+      if (runnerData) {
+        let rawAvatar = runnerData.avatar_url || null;
+        if (!rawAvatar && runnerData.verification_status === 'verified') {
+          const { data: appRow } = await adminSupabase
+            .from('runner_apps')
+            .select('face_verification_url')
+            .eq('user_id', errand.runner_id)
+            .eq('status', 'approved')
+            .maybeSingle();
+          if (appRow?.face_verification_url) {
+            rawAvatar = appRow.face_verification_url;
+          }
+        }
+        const signedAvatar = await resolveSignedStorageUrl(VERIFICATION_BUCKET, rawAvatar, 3600);
+        runner = {
+          ...runnerData,
+          avatar_url: signedAvatar,
+        };
+      }
     }
+
+    const signedReceiptUrl = await resolveSignedStorageUrl(
+      RECEIPT_BUCKET,
+      errand.receipt_photo_url,
+      3600,
+    );
 
     // Fetch tracking timeline updates
     const { data: tracking } = await adminSupabase
@@ -87,6 +116,7 @@ export async function GET(
       success: true,
       errand: {
         ...errand,
+        receipt_photo_url: signedReceiptUrl,
         ...(deliveryPin ? { delivery_pin: deliveryPin } : {}),
       },
       runner,

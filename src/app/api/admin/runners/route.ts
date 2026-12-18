@@ -138,12 +138,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Fetch the application to get user_id & reg_number
-    const { data: app, error: fetchError } = await adminSupabase
+    // 1. Fetch the application to get user_id, reg_number & verification selfie
+    let { data: app, error: fetchError } = await adminSupabase
       .from('runner_apps')
-      .select('id, user_id, reg_number, status')
+      .select('id, user_id, reg_number, status, face_verification_url')
       .eq('id', applicationId)
       .single();
+
+    if (fetchError && fetchError.code === '42703') {
+      const legacy = await adminSupabase
+        .from('runner_apps')
+        .select('id, user_id, reg_number, status')
+        .eq('id', applicationId)
+        .single();
+      app = legacy.data ? { ...legacy.data, face_verification_url: null } : null;
+      fetchError = legacy.error;
+    }
 
     if (fetchError || !app) {
       return NextResponse.json({ success: false, error: 'Application not found' }, { status: 404 });
@@ -176,26 +186,25 @@ export async function POST(request: NextRequest) {
       const oneYearFromNow = new Date();
       oneYearFromNow.setFullYear(oneYearFromNow.getFullYear() + 1);
 
+      const profileUpdates: Record<string, any> = {
+        role: 'runner',
+        verification_status: 'verified',
+        verification_expires_at: oneYearFromNow.toISOString(),
+        ...(app.reg_number ? { student_id: app.reg_number } : {}),
+        ...(app.face_verification_url ? { avatar_url: app.face_verification_url } : {}),
+        updated_at: now,
+      };
+
       let { error: profileError } = await adminSupabase
         .from('profiles')
-        .update({
-          role: 'runner',
-          verification_status: 'verified',
-          verification_expires_at: oneYearFromNow.toISOString(),
-          ...(app.reg_number ? { student_id: app.reg_number } : {}),
-          updated_at: now,
-        })
+        .update(profileUpdates)
         .eq('id', app.user_id);
 
       if (profileError && profileError.code === '42703') {
+        const { verification_expires_at: _omit, ...fallbackUpdates } = profileUpdates;
         const fallback = await adminSupabase
           .from('profiles')
-          .update({
-            role: 'runner',
-            verification_status: 'verified',
-            ...(app.reg_number ? { student_id: app.reg_number } : {}),
-            updated_at: now,
-          })
+          .update(fallbackUpdates)
           .eq('id', app.user_id);
         profileError = fallback.error;
       }

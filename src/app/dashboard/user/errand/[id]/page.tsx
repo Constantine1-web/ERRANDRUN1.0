@@ -65,6 +65,7 @@ export default function ErrandDetailPage() {
   const [ratingReview, setRatingReview] = useState('');
   const [submittingRating, setSubmittingRating] = useState(false);
   const [hasRated, setHasRated] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -424,14 +425,14 @@ export default function ErrandDetailPage() {
                 </div>
               </div>
               {errand.receipt_photo_url && (
-                <a
-                  href={errand.receipt_photo_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block text-sm font-semibold text-er-green-text underline"
+                <ErButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReceiptOpen(true)}
                 >
-                  View receipt
-                </a>
+                  View receipt photo
+                </ErButton>
               )}
             </ErCard>
           )}
@@ -537,6 +538,33 @@ export default function ErrandDetailPage() {
       </div>
 
       {/* Cancel Errand Confirmation Modal */}
+      {/* In-App Receipt Photo Preview Modal */}
+      <ErModal
+        open={receiptOpen}
+        title="Item Receipt Proof"
+        subtitle={`Logged cost: ${formatCurrency(actualCost)} of ${formatCurrency(itemBudget)} budget`}
+        onClose={() => setReceiptOpen(false)}
+      >
+        <div className="space-y-4">
+          {errand.receipt_photo_url ? (
+            <img
+              src={errand.receipt_photo_url}
+              alt="Runner uploaded item receipt"
+              className="w-full max-h-[60vh] rounded-er-control object-contain border border-er-border bg-[var(--surface-secondary)] er-media-surface"
+            />
+          ) : (
+            <p className="text-sm text-er-muted text-center py-6">No receipt image attached.</p>
+          )}
+          <div className="flex items-center justify-between text-xs text-er-muted pt-2 border-t border-er-divider">
+            <span>Expected change refund</span>
+            <span className="font-mono font-bold text-er-text">{formatCurrency(changeRefund)}</span>
+          </div>
+          <ErButton variant="primary" fullWidth onClick={() => setReceiptOpen(false)}>
+            Close
+          </ErButton>
+        </div>
+      </ErModal>
+
       <ErModal
         open={cancelOpen}
         title="Cancel errand"
