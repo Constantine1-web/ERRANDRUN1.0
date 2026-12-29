@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { dispatchOutboxNow } from '@/lib/notifications/processOutbox';
 import { adminSupabase, requireAdmin } from '@/lib/serverAuth';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
 
@@ -217,17 +218,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Immediate in-app notification + queued transactional email
-      await adminSupabase.from('notifications').insert({
-        recipient_user_id: app.user_id,
-        event_type: 'ACCOUNT_VERIFIED',
-        priority: 'IMPORTANT',
-        title: 'Student ID & Runner Status Verified',
-        body: 'Your UniUyo student ID was approved! Switch to Runner mode to start accepting campus errands.',
-        related_entity_type: 'runner_app',
-        related_entity_id: app.id,
-      });
-
+      // Outbox delivers both the in-app notification and the email (dispatched instantly below)
       await adminSupabase.from('notification_outbox').insert({
         event_type: 'ACCOUNT_VERIFIED',
         aggregate_type: 'runner_app',
@@ -245,16 +236,6 @@ export async function POST(request: NextRequest) {
         })
         .eq('id', app.user_id);
 
-      await adminSupabase.from('notifications').insert({
-        recipient_user_id: app.user_id,
-        event_type: 'VERIFICATION_REJECTED',
-        priority: 'IMPORTANT',
-        title: 'Verification Needs Attention',
-        body: `Your verification was not approved: ${cleanNotes}. Visit Verify Student ID to re-submit.`,
-        related_entity_type: 'runner_app',
-        related_entity_id: app.id,
-      });
-
       await adminSupabase.from('notification_outbox').insert({
         event_type: 'VERIFICATION_REJECTED',
         aggregate_type: 'runner_app',
@@ -264,6 +245,8 @@ export async function POST(request: NextRequest) {
         idempotency_key: `verify_deny_${app.id}_${tsKey(now)}`,
       });
     }
+
+    await dispatchOutboxNow();
 
     return NextResponse.json({
       success: true,

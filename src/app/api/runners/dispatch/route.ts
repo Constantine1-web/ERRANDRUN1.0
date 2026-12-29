@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { dispatchOutboxNow } from '@/lib/notifications/processOutbox';
 import { adminSupabase, requireVerifiedStudent } from '@/lib/serverAuth';
 import { calculateDistance } from '@/utils/pricing';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
@@ -94,6 +95,7 @@ export async function POST(req: NextRequest) {
         },
         idempotency_key: `dispatch_${errand.id}_${topRunner.runnerId}`,
       });
+      await dispatchOutboxNow();
     }
 
     return NextResponse.json({
