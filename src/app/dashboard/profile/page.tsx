@@ -24,6 +24,7 @@ export default function ProfilePage() {
   const { user, updateUserProfile, logout } = useAppStore();
   const [profile, setProfile] = useState<any>(null);
   const [avatarSignedUrl, setAvatarSignedUrl] = useState<string | null>(null);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -164,10 +165,11 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-              {avatarSignedUrl ? (
+              {avatarSignedUrl && !avatarLoadError ? (
                 <img
                   src={avatarSignedUrl}
                   alt={`${profile?.full_name || 'Verified student'} portrait`}
+                  onError={() => setAvatarLoadError(true)}
                   className="w-16 h-16 rounded-er-card object-cover border border-[var(--featured-border)] shrink-0"
                 />
               ) : (

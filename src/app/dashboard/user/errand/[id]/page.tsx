@@ -66,6 +66,8 @@ export default function ErrandDetailPage() {
   const [submittingRating, setSubmittingRating] = useState(false);
   const [hasRated, setHasRated] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [runnerAvatarError, setRunnerAvatarError] = useState(false);
+  const [receiptImgError, setReceiptImgError] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -119,22 +121,55 @@ export default function ErrandDetailPage() {
       .channel(`errand_live_${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'errands', filter: `id.eq.${id}` }, (payload) => {
         if (payload.new && typeof payload.new === 'object') {
-          const { delivery_pin: _ignored, ...safeUpdate } = payload.new as Record<string, any>;
+          const {
+            delivery_pin: _ignoredPin,
+            receipt_photo_url: incomingReceipt,
+            ...safeUpdate
+          } = payload.new as Record<string, any>;
+
           setErrand((prev) => (prev ? { ...prev, ...safeUpdate } : (safeUpdate as Errand)));
-          // Fetch server-gated details (unlocks delivery_pin only when status === 'arrived', or updates runner photo)
-          if (safeUpdate.status === 'arrived' || safeUpdate.status === 'completed' || safeUpdate.runner_id) {
+
+          if (safeUpdate.status === 'completed') {
+            window.dispatchEvent(new Event('er-wallet-updated'));
+          }
+
+          // Re-fetch authorized server payload so delivery_pin unlocks strictly at 'arrived',
+          // runner avatar resolves to a signed URL, and receipt_photo_url never turns into a raw path.
+          if (
+            safeUpdate.status === 'in_progress' ||
+            safeUpdate.status === 'arrived' ||
+            safeUpdate.status === 'completed' ||
+            safeUpdate.runner_id ||
+            incomingReceipt
+          ) {
             authFetch(`/api/errands/${id}`)
               .then((r) => r.json())
               .then((json) => {
                 if (json?.success && json.errand) {
                   setErrand(json.errand as Errand);
-                  if (json.runner) setRunner(json.runner as RunnerInfo);
+                  setReceiptImgError(false);
+                  if (json.runner) {
+                    setRunner(json.runner as RunnerInfo);
+                    setRunnerAvatarError(false);
+                  }
+                  if (Array.isArray(json.tracking)) {
+                    setTrackingLogs(json.tracking);
+                  }
                 }
               })
               .catch(() => null);
           }
         }
       })
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'errand_tracking', filter: `errand_id=eq.${id}` },
+        (payload) => {
+          const row = payload.new as Record<string, any> | null;
+          if (!row?.id) return;
+          setTrackingLogs((prev) => (prev.some((t) => t.id === row.id) ? prev : [row, ...prev]));
+        },
+      )
       .subscribe();
 
     return () => {
@@ -479,10 +514,11 @@ export default function ErrandDetailPage() {
             {runner ? (
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  {runner.avatar_url ? (
+                  {runner.avatar_url && !runnerAvatarError ? (
                     <img
                       src={runner.avatar_url}
                       alt={`${runner.full_name} profile`}
+                      onError={() => setRunnerAvatarError(true)}
                       className="w-11 h-11 rounded-full object-cover border border-er-border shrink-0"
                     />
                   ) : (
@@ -549,14 +585,19 @@ export default function ErrandDetailPage() {
         onClose={() => setReceiptOpen(false)}
       >
         <div className="space-y-4">
-          {errand.receipt_photo_url ? (
+          {errand.receipt_photo_url && !receiptImgError ? (
             <img
               src={errand.receipt_photo_url}
               alt="Runner uploaded item receipt"
+              onError={() => setReceiptImgError(true)}
               className="w-full max-h-[60vh] rounded-er-control object-contain border border-er-border bg-[var(--surface-secondary)] er-media-surface"
             />
           ) : (
-            <p className="text-sm text-er-muted text-center py-6">No receipt image attached.</p>
+            <p className="text-sm text-er-muted text-center py-6">
+              {receiptImgError
+                ? 'Could not load receipt photo. Close and refresh the page to get a fresh link.'
+                : 'No receipt image attached.'}
+            </p>
           )}
           <div className="flex items-center justify-between text-xs text-er-muted pt-2 border-t border-er-divider">
             <span>Expected change refund</span>

@@ -274,8 +274,19 @@ export function ActiveErrandGPSManager({ children }: { children: React.ReactNode
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    // Periodic heartbeat keeps customer radar live even while Runner stands still in a queue
+    const heartbeatTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => broadcastAndPersist(pos, false),
+        () => {},
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 },
+      );
+    }, 30000);
+
     return () => {
       cancelled = true;
+      window.clearInterval(heartbeatTimer);
       navigator.geolocation.clearWatch(watchId);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       if (wakeLockRef.current) {

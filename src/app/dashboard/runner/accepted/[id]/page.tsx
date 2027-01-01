@@ -33,9 +33,10 @@ interface ErrandDetail {
   pickup_coordinates?: { lat: number; lng: number } | null;
   delivery_coordinates?: { lat: number; lng: number } | null;
   total_fee: number;
+  runner_amount?: number | null;
   item_budget?: number;
   actual_item_cost?: number;
-  receipt_photo_url?: string;
+  receipt_photo_url?: string | null;
   status: string;
 }
 
@@ -74,19 +75,22 @@ function AcceptedMissionInner() {
   useEffect(() => {
     if (!errandId) return;
     const load = async () => {
-      const { data } = await supabase
-        .from('errands')
-        .select('id, title, description, pickup_location, delivery_location, pickup_coordinates, delivery_coordinates, total_fee, item_budget, actual_item_cost, receipt_photo_url, status')
-        .eq('id', errandId)
-        .single();
-      if (data) {
-        setErrand(data);
-        if (data.actual_item_cost) setActualItemCost(String(data.actual_item_cost));
-        if (data.status === 'in_progress') setPhase('in_transit');
-        if (data.status === 'arrived') setPhase('arrived');
-        if (data.status === 'completed') setPhase('completed');
+      try {
+        const res = await authFetch(`/api/errands/${errandId}`);
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json.errand) {
+          const data = json.errand as ErrandDetail;
+          setErrand(data);
+          if (data.actual_item_cost) setActualItemCost(String(data.actual_item_cost));
+          if (data.status === 'in_progress') setPhase('in_transit');
+          if (data.status === 'arrived') setPhase('arrived');
+          if (data.status === 'completed') setPhase('completed');
+        }
+      } catch (err) {
+        console.warn('Accepted errand load warning:', err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     load();
   }, [errandId]);
@@ -128,8 +132,18 @@ function AcceptedMissionInner() {
         );
       }
 
-      const { error } = await supabase.from('errands').update({ status: 'in_progress' }).eq('id', errandId);
-      if (error) throw error;
+      const trackRes = await authFetch('/api/tracking', {
+        method: 'POST',
+        body: JSON.stringify({
+          errandId,
+          statusUpdate: 'Item picked up — heading to drop-off',
+          ...(currentPosition ? { currentLocation: currentPosition } : {}),
+        }),
+      });
+      if (!trackRes.ok) {
+        const { error } = await supabase.from('errands').update({ status: 'in_progress' }).eq('id', errandId);
+        if (error) throw error;
+      }
 
       setErrand((prev) => (prev ? { ...prev, status: 'in_progress' } : prev));
       setPhase('in_transit');
@@ -186,7 +200,17 @@ function AcceptedMissionInner() {
 
       setPhase('completed');
       await refreshActiveErrands();
-      toast.success('Delivery confirmed! Payout credited to your wallet.');
+      window.dispatchEvent(new Event('er-wallet-updated'));
+      if (json.payoutPending) {
+        toast.success(json.message || 'Delivery confirmed. Payout is pending admin review.');
+      } else {
+        const totalCredited = Number(json.runnerAmount || 0) + Number(json.reimbursementAmount || 0);
+        toast.success(
+          totalCredited > 0
+            ? `Delivery confirmed! ${formatCurrency(totalCredited)} credited to your wallet.`
+            : 'Delivery confirmed! Payout credited to your wallet.',
+        );
+      }
     } catch (err: any) {
       toast.error(err?.message || 'PIN verification failed');
     } finally {
@@ -227,7 +251,10 @@ function AcceptedMissionInner() {
     );
   }
 
-  const deliveryPayout = Math.round(Number(errand.total_fee || 0) * 0.8);
+  const totalFee = Number(errand.total_fee || 0);
+  const storedPayout = Number(errand.runner_amount || 0);
+  const deliveryPayout = storedPayout > 0 ? storedPayout : Math.round(totalFee * 0.8);
+  const payoutPercent = totalFee > 0 ? Math.round((deliveryPayout / totalFee) * 100) : 80;
   const itemBudget = Number(errand.item_budget || 0);
   const shortCode = `#ER-${errand.id.slice(0, 4).toUpperCase()}`;
 
@@ -260,7 +287,7 @@ function AcceptedMissionInner() {
       {/* Featured Payout Summary */}
       <ErCard variant="navy" padding="lg" className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-[var(--featured-muted)]">Runner Delivery Payout (80%)</p>
+          <p className="text-xs text-[var(--featured-muted)]">Runner Delivery Payout ({payoutPercent}%)</p>
           <p className="font-mono text-3xl font-bold text-[var(--featured-text)] mt-1">{formatCurrency(deliveryPayout)}</p>
         </div>
         {itemBudget > 0 && (
@@ -334,7 +361,7 @@ function AcceptedMissionInner() {
                       setReceiptFile(file);
                     }}
                   />
-                  {receiptPreview && (
+                  {receiptPreview ? (
                     <div className="mt-2 rounded-er-control border border-er-border bg-[var(--surface-secondary)] p-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <img
@@ -354,7 +381,16 @@ function AcceptedMissionInner() {
                         Remove
                       </button>
                     </div>
-                  )}
+                  ) : errand.receipt_photo_url ? (
+                    <div className="mt-2 rounded-er-control border border-er-border bg-[var(--surface-secondary)] p-2 flex items-center gap-2.5">
+                      <img
+                        src={errand.receipt_photo_url}
+                        alt="Saved receipt"
+                        className="w-12 h-12 rounded object-cover border border-er-border shrink-0"
+                      />
+                      <span className="text-xs font-medium text-er-text">Receipt photo already saved</span>
+                    </div>
+                  ) : null}
                 </ErFormField>
               </div>
             </div>

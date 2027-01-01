@@ -137,7 +137,8 @@ function RunnerTelemetryInner() {
       });
       const d = await res.json();
       if (!res.ok || !d.success) throw new Error(d?.error || 'Failed to complete errand');
-      toast.success('Errand Completed! Escrow unlocked.');
+      window.dispatchEvent(new Event('er-wallet-updated'));
+      toast.success(d.payoutPending ? d.message || 'Delivery confirmed. Payout pending admin review.' : 'Errand Completed! Escrow unlocked.');
       setPinModalOpen(false);
       await refreshActiveErrands();
       router.push('/dashboard/runner/tasks');

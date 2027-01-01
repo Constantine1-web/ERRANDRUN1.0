@@ -55,6 +55,8 @@ export async function resolveSignedStorageUrl(
     bucket = trimmed.slice(0, colonIdx);
     path = trimmed.slice(colonIdx + 1);
   }
+  path = path.replace(/^\/+/, '');
+  if (!path) return null;
 
   const { data, error } = await adminSupabase.storage
     .from(bucket)
