@@ -8,11 +8,31 @@ import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/ra
  */
 export async function GET(request: NextRequest) {
   try {
+    const authCheck = await requireAuth(request);
+    if (authCheck.response) return authCheck.response;
+
+    const callerId = authCheck.auth.user.id;
+    const isAdmin = authCheck.auth.profile?.role === 'admin';
+
     const { searchParams } = new URL(request.url);
     const errandId = searchParams.get('errandId');
 
     if (!errandId) {
       return NextResponse.json({ success: false, error: 'errandId query parameter required' }, { status: 400 });
+    }
+
+    const { data: errand } = await adminSupabase
+      .from('errands')
+      .select('id, requester_id, runner_id')
+      .eq('id', errandId)
+      .maybeSingle();
+
+    if (!errand) {
+      return NextResponse.json({ success: false, error: 'Errand not found' }, { status: 404 });
+    }
+
+    if (errand.requester_id !== callerId && errand.runner_id !== callerId && !isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
     const { data: ratings, error } = await adminSupabase

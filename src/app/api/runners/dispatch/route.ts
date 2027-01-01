@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { dispatchOutboxNow } from '@/lib/notifications/processOutbox';
-import { adminSupabase, requireVerifiedStudent } from '@/lib/serverAuth';
+import { adminSupabase, requireAuth } from '@/lib/serverAuth';
 import { calculateDistance } from '@/utils/pricing';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
 import { z } from 'zod';
@@ -16,8 +16,11 @@ const DispatchSchema = z.object({
  */
 export async function POST(req: NextRequest) {
   try {
-    const authCheck = await requireVerifiedStudent(req);
+    const authCheck = await requireAuth(req);
     if (authCheck.response) return authCheck.response;
+
+    const callerId = authCheck.auth.user.id;
+    const isAdmin = authCheck.auth.profile?.role === 'admin';
 
     const ip = getClientIp(req);
     const rate = checkRateLimit(`dispatch:${ip}`, 20, 60 * 1000);
@@ -42,6 +45,10 @@ export async function POST(req: NextRequest) {
 
     if (errandError || !errand) {
       return NextResponse.json({ success: false, error: 'Errand not found' }, { status: 404 });
+    }
+
+    if (errand.requester_id !== callerId && !isAdmin) {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
     if (errand.status !== 'unassigned') {

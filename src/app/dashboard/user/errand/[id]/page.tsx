@@ -100,7 +100,10 @@ export default function ErrandDetailPage() {
             const rRes = await authFetch(`/api/ratings?errandId=${json.errand.id}`)
               .then((r) => r.json())
               .catch(() => null);
-            if (rRes?.success && rRes.data?.length > 0) setHasRated(true);
+            const list = Array.isArray(rRes?.ratings) ? rRes.ratings : [];
+            if (rRes?.success && list.some((r: any) => r.rater_id === json.errand.requester_id)) {
+              setHasRated(true);
+            }
           }
         }
       } catch (err) {

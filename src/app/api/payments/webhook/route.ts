@@ -84,11 +84,27 @@ export async function POST(request: NextRequest) {
         }
 
         if (!userId && customerEmail) {
-          const { data: authUsers } = await adminSupabase.auth.admin.listUsers();
-          const match = authUsers?.users?.find(
-            (u) => u.email?.toLowerCase() === String(customerEmail).toLowerCase(),
-          );
-          if (match?.id) userId = match.id;
+          const { data: profByEmail } = await adminSupabase
+            .from('profiles')
+            .select('id')
+            .ilike('email', String(customerEmail).trim())
+            .maybeSingle();
+          if (profByEmail?.id) {
+            userId = profByEmail.id;
+          } else {
+            // Fallback across auth.users pages if profiles.email is blank
+            const target = String(customerEmail).trim().toLowerCase();
+            for (let page = 1; page <= 10 && !userId; page++) {
+              const { data: authUsers } = await adminSupabase.auth.admin.listUsers({
+                page,
+                perPage: 1000,
+              });
+              const usersList = authUsers?.users || [];
+              const match = usersList.find((u) => u.email?.toLowerCase() === target);
+              if (match?.id) userId = match.id;
+              if (usersList.length < 1000) break;
+            }
+          }
         }
 
         if (userId) {
@@ -108,6 +124,32 @@ export async function POST(request: NextRequest) {
           processingStatus = 'REQUIRES_REVIEW';
         }
       } else if (eventType === 'transfer.success') {
+        await adminSupabase
+          .from('transactions')
+          .update({ status: 'success' })
+          .eq('reference', providerReference)
+          .eq('type', 'withdrawal');
+        processingStatus = 'PROCESSED';
+      } else if (eventType === 'transfer.failed' || eventType === 'transfer.reversed') {
+        const failureReason = data?.reason || data?.message || eventType;
+        await adminSupabase
+          .from('transactions')
+          .update({
+            status: 'failed',
+            description: `Paystack ${eventType}: ${String(failureReason).slice(0, 200)}`,
+          })
+          .eq('reference', providerReference)
+          .eq('type', 'withdrawal');
+
+        await adminSupabase
+          .from('financial_incidents')
+          .insert({
+            severity: 'HIGH',
+            incident_type: eventType === 'transfer.reversed' ? 'TRANSFER_REVERSED' : 'TRANSFER_FAILED',
+            expected_amount: Number(data?.amount || 0),
+            resolution_notes: `Ref ${providerReference}: ${String(failureReason).slice(0, 300)}`,
+          })
+          .then(() => {});
         processingStatus = 'PROCESSED';
       } else {
         processingStatus = 'IGNORED';

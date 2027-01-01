@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase, requireVerifiedStudent } from '@/lib/serverAuth';
+import { adminSupabase, requireAuth } from '@/lib/serverAuth';
 import { CAMPUS_PASS_PLANS } from '@/utils/pricing';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
 import { z } from 'zod';
@@ -11,7 +11,7 @@ const SubscribeSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const authCheck = await requireVerifiedStudent(req);
+    const authCheck = await requireAuth(req);
     if (authCheck.response) return authCheck.response;
 
     const userId = authCheck.auth.user.id;
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const authCheck = await requireVerifiedStudent(req);
+    const authCheck = await requireAuth(req);
     if (authCheck.response) return authCheck.response;
 
     const userId = authCheck.auth.user.id;
