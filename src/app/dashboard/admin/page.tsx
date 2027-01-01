@@ -221,6 +221,14 @@ const OPS_NAV: { id: AdminSection; label: string }[] = [
 ];
 
 export default function AdminDashboard() {
+  return (
+    <AdminGuard>
+      <AdminDashboardContent />
+    </AdminGuard>
+  );
+}
+
+function AdminDashboardContent() {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -593,7 +601,6 @@ export default function AdminDashboard() {
   );
 
   return (
-    <AdminGuard>
       <div className="min-h-screen bg-er-bg text-er-text flex">
         {/* Desktop Fixed Navy Sidebar (242px) */}
         <aside className="hidden lg:block fixed inset-y-0 left-0 w-[242px] bg-[var(--sidebar-bg)] border-r border-[var(--border-sidebar)] z-[var(--z-sidebar)]">
@@ -1460,6 +1467,5 @@ export default function AdminDashboard() {
           )}
         </ErModal>
       </div>
-    </AdminGuard>
   );
 }
