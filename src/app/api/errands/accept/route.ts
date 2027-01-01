@@ -9,6 +9,14 @@ export async function POST(req: NextRequest) {
     if (authCheck.response) return authCheck.response;
 
     const runnerId = authCheck.auth.user.id;
+    const isAdmin = authCheck.auth.profile?.role === 'admin';
+
+    if (!isAdmin && authCheck.auth.profile?.verification_status !== 'verified') {
+      return NextResponse.json(
+        { success: false, error: 'Complete student ID verification before accepting errands.' },
+        { status: 403 }
+      );
+    }
 
     // Rate limit runner accepts
     const ip = getClientIp(req);
@@ -49,7 +57,7 @@ export async function POST(req: NextRequest) {
     // 2. Fetch errand to ensure it's unassigned
     const { data: errand, error: fetchError } = await adminSupabase
       .from('errands')
-      .select('id, requester_id, total_fee, status')
+      .select('id, requester_id, total_fee, runner_amount, platform_fee, status')
       .eq('id', errandId)
       .single();
 
@@ -66,10 +74,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'This errand is no longer available' }, { status: 409 });
     }
 
-    // 3. Compute 80% runner payout / 20% platform fee
+    // 3. Preserve creation-time CampusPass (10% fee) / standard (20% fee) split when valid
     const totalFee = Number(errand.total_fee || 0);
-    const runner_amount = Math.round(totalFee * 0.8);
-    const platform_fee = totalFee - runner_amount;
+    const existingRunnerAmount = Number(errand.runner_amount || 0);
+    const existingPlatformFee = Number(errand.platform_fee || 0);
+    const hasValidSplit =
+      existingRunnerAmount > 0 &&
+      existingPlatformFee >= 0 &&
+      Math.round(existingRunnerAmount + existingPlatformFee) === Math.round(totalFee);
+
+    const runner_amount = hasValidSplit ? existingRunnerAmount : Math.round(totalFee * 0.8);
+    const platform_fee = hasValidSplit ? existingPlatformFee : totalFee - runner_amount;
 
     // 4. Atomically assign runner only if still unassigned (concurrency safe)
     const { data: updated, error: updateError } = await adminSupabase

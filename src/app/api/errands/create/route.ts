@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminSupabase, requireVerifiedStudent } from '@/lib/serverAuth';
 import { CreateErrandSchema } from '@/lib/validations';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
-import { calculatePricing, calculateDistance } from '@/utils/pricing';
+import { calculateErrandEscrowQuote, calculateDistance } from '@/utils/pricing';
 
 export async function POST(req: NextRequest) {
   try {
@@ -69,20 +69,18 @@ export async function POST(req: NextRequest) {
 
     const hasCampusPass = Boolean(activePass);
 
-    const authoritativePricing = calculatePricing(
-      category,
-      priority,
+    const isExpress = priority === 'urgent';
+    const quote = calculateErrandEscrowQuote({
       distanceKm,
-      has_queue,
-      false,
-      is_bulky,
-      undefined,
-      hasCampusPass
-    );
+      isBulky: is_bulky,
+      isExpress,
+      itemBudget: item_budget,
+      hasCampusPass,
+    });
 
-    const totalFee = authoritativePricing.totalFee;
-    const itemBudget = Math.round(Number(item_budget || 0) * 100) / 100;
-    const totalEscrowHold = totalFee + itemBudget;
+    const totalFee = quote.deliveryFare;
+    const itemBudget = quote.itemBudget;
+    const totalEscrowHold = quote.totalEscrow;
 
     // 3. Fast pre-check of wallet balance (UX only; the RPC re-checks under a row lock)
     const { data: wallet } = await adminSupabase
@@ -114,14 +112,14 @@ export async function POST(req: NextRequest) {
       delivery_location,
       pickup_coordinates: pickup_coordinates || null,
       delivery_coordinates: delivery_coordinates || null,
-      base_fee: authoritativePricing.baseFee,
-      distance_surcharge: authoritativePricing.distanceSurcharge,
-      queue_complexity_fee: authoritativePricing.queueComplexityFee,
-      weather_surge: authoritativePricing.weatherSurge,
-      urgency_multiplier: authoritativePricing.urgencyMultiplier,
+      base_fee: quote.distanceFare,
+      distance_surcharge: 0,
+      queue_complexity_fee: quote.bulkySurcharge,
+      weather_surge: quote.expressSurge,
+      urgency_multiplier: 1,
       total_fee: totalFee,
-      platform_fee: authoritativePricing.platformFee,
-      runner_amount: authoritativePricing.runnerAmount,
+      platform_fee: quote.platformFee,
+      runner_amount: quote.runnerAmount,
       ...(itemBudget > 0 ? { item_budget: itemBudget } : {}),
       priority,
       // Stays hidden from runners until reserve_errand_funds flips it to 'unassigned'

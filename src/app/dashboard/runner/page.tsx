@@ -26,6 +26,7 @@ interface AvailableErrand {
   pickup_location: string;
   delivery_location: string;
   total_fee: number;
+  runner_amount?: number | null;
   priority: string;
   distance_km?: number;
 }
@@ -64,7 +65,7 @@ function RunnerDashboardInner() {
         authFetch('/api/wallet/summary').then((r) => r.json()).catch(() => null),
         supabase
           .from('errands')
-          .select('id, title, pickup_location, delivery_location, total_fee, priority')
+          .select('id, title, pickup_location, delivery_location, total_fee, runner_amount, priority')
           .eq('status', 'unassigned')
           .neq('requester_id', user.id)
           .order('created_at', { ascending: false })
@@ -99,6 +100,17 @@ function RunnerDashboardInner() {
 
   useEffect(() => {
     loadRunnerData();
+
+    const channel = supabase
+      .channel('runner_available_errands')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'errands' }, () => {
+        loadRunnerData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const handleToggleDuty = async () => {
@@ -130,7 +142,14 @@ function RunnerDashboardInner() {
         body: JSON.stringify({ errandId }),
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data?.error || 'Could not accept errand');
+      if (!res.ok || !data.success) {
+        if (res.status === 409) {
+          toast.error(data?.error || 'Another runner just claimed this errand.');
+          loadRunnerData();
+          return;
+        }
+        throw new Error(data?.error || 'Could not accept errand');
+      }
       window.dispatchEvent(new Event('er-active-errands-refresh'));
       toast.success('Errand accepted! Live GPS sharing is active.');
       router.push(`/dashboard/runner/accepted/${errandId}`);
@@ -251,7 +270,8 @@ function RunnerDashboardInner() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {availableErrands.map((item) => {
-                const payout = Math.round(Number(item.total_fee || 0) * 0.8);
+                const storedPayout = Number(item.runner_amount || 0);
+                const payout = storedPayout > 0 ? storedPayout : Math.round(Number(item.total_fee || 0) * 0.8);
                 const isUrgent = item.priority === 'urgent' || item.priority === 'high';
                 return (
                   <ErListingCard

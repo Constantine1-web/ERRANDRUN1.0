@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { authFetch } from '@/lib/apiClient';
-import { calculateDistance, calculatePricing, formatCurrency } from '@/utils/pricing';
+import { calculateDistance, calculateErrandEscrowQuote, formatCurrency } from '@/utils/pricing';
 import type { ErrandCategory } from '@/types';
 import toast from 'react-hot-toast';
 import { MapPicker } from '@/components/MapPicker';
@@ -62,6 +62,8 @@ function NewErrandContent() {
 
   // Step 3 (Dropoff)
   const [dropoffLocation, setDropoffLocation] = useState('');
+  const [dropoffCoords, setDropoffCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [dropoffMapPickerOpen, setDropoffMapPickerOpen] = useState(false);
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
@@ -79,6 +81,7 @@ function NewErrandContent() {
     open: false,
     message: '',
   });
+  const [verifyRequiredModal, setVerifyRequiredModal] = useState(false);
 
   // Restore draft from sessionStorage (URL query params override if present)
   useEffect(() => {
@@ -96,6 +99,7 @@ function NewErrandContent() {
         if (typeof d.pickupInstructions === 'string') setPickupInstructions(d.pickupInstructions);
         if (d.pickupCoords) setPickupCoords(d.pickupCoords);
         if (typeof d.dropoffLocation === 'string') setDropoffLocation(d.dropoffLocation);
+        if (d.dropoffCoords) setDropoffCoords(d.dropoffCoords);
         if (typeof d.recipientName === 'string') setRecipientName(d.recipientName);
         if (typeof d.recipientPhone === 'string') setRecipientPhone(d.recipientPhone);
         if (typeof d.deliveryInstructions === 'string') setDeliveryInstructions(d.deliveryInstructions);
@@ -140,6 +144,7 @@ function NewErrandContent() {
           pickupInstructions,
           pickupCoords,
           dropoffLocation,
+          dropoffCoords,
           recipientName,
           recipientPhone,
           deliveryInstructions,
@@ -163,6 +168,7 @@ function NewErrandContent() {
     pickupInstructions,
     pickupCoords,
     dropoffLocation,
+    dropoffCoords,
     recipientName,
     recipientPhone,
     deliveryInstructions,
@@ -185,23 +191,25 @@ function NewErrandContent() {
     return Number.isFinite(n) && n > 0 ? Math.min(100000, Math.round(n)) : 0;
   }, [itemBudgetInput]);
 
-  // Pricing display aligned with PDF business rules:
-  // Distance fare + Bulky surcharge + Express surge (₦200 unless CampusPass) + Item Purchase Budget
+  // Exact same deterministic formula used server-side in POST /api/errands/create
   const distanceKm = useMemo(() => {
-    if (pickupCoords) return calculateDistance(pickupCoords.lat, pickupCoords.lng, 5.0405, 7.9878);
+    if (pickupCoords?.lat && pickupCoords?.lng && dropoffCoords?.lat && dropoffCoords?.lng) {
+      return calculateDistance(pickupCoords.lat, pickupCoords.lng, dropoffCoords.lat, dropoffCoords.lng);
+    }
     return 1.0;
-  }, [pickupCoords]);
+  }, [pickupCoords, dropoffCoords]);
 
-  const pricing = useMemo(() => {
-    const baseCalc = calculatePricing(category, 'normal', distanceKm, false, false, heavyBulky, 12, hasCampusPass);
-    const distanceFare = baseCalc.baseFee;
-    const bulkySurcharge = heavyBulky ? baseCalc.bulkyItemSurcharge : 0;
-    const expressSurge = !hasCampusPass && expressDelivery ? 200 : 0;
-    const deliveryFare = distanceFare + bulkySurcharge + expressSurge;
-    const totalEscrow = deliveryFare + itemBudget;
-    const runnerDeliveryPayout = Math.round(deliveryFare * 0.8);
-    return { distanceFare, bulkySurcharge, expressSurge, deliveryFare, totalEscrow, runnerDeliveryPayout };
-  }, [category, distanceKm, heavyBulky, expressDelivery, hasCampusPass, itemBudget]);
+  const pricing = useMemo(
+    () =>
+      calculateErrandEscrowQuote({
+        distanceKm,
+        isBulky: heavyBulky,
+        isExpress: expressDelivery,
+        itemBudget,
+        hasCampusPass,
+      }),
+    [distanceKm, heavyBulky, expressDelivery, hasCampusPass, itemBudget],
+  );
 
   const handleContinue = () => {
     if (step === 1 && title.trim().length < 3) {
@@ -246,6 +254,7 @@ function NewErrandContent() {
           pickup_location: pickupLocation.trim(),
           delivery_location: dropoffLocation.trim(),
           pickup_coordinates: pickupCoords,
+          delivery_coordinates: dropoffCoords,
           priority: expressDelivery ? 'urgent' : 'normal',
           has_queue: selectedCategoryLabel === 'Queue Stand-in',
           is_bulky: heavyBulky,
@@ -258,6 +267,11 @@ function NewErrandContent() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        if (res.status === 403 && data?.error?.toLowerCase().includes('verified')) {
+          setVerifyRequiredModal(true);
+          setSubmitting(false);
+          return;
+        }
         if (data?.error?.toLowerCase().includes('insufficient')) {
           setInsufficientModal({ open: true, message: data.error });
           setSubmitting(false);
@@ -394,12 +408,16 @@ function NewErrandContent() {
             type="button"
             onClick={() => setMapPickerOpen(true)}
             aria-label="Pin pickup location on campus map"
-            className="w-full h-40 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex items-center justify-center hover:border-[var(--accent)] transition-colors"
+            className="w-full h-40 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex flex-col items-center justify-center gap-2 hover:border-[var(--accent)] transition-colors"
           >
             <div className="absolute inset-y-0 left-1/3 w-2 bg-er-surface" aria-hidden="true" />
             <div className="absolute inset-x-0 top-1/2 h-2 bg-er-surface" aria-hidden="true" />
             <span className="relative z-10 w-4 h-4 rounded-full bg-er-green border-2 border-er-navy" />
-            <span className="sr-only">Open map picker</span>
+            <span className="relative z-10 text-xs font-semibold px-2.5 py-1 rounded-full bg-er-surface/90 border border-er-border text-er-text">
+              {pickupCoords
+                ? `Pinned (${pickupCoords.lat.toFixed(4)}, ${pickupCoords.lng.toFixed(4)}) · Tap to adjust`
+                : 'Tap to pin pickup location on campus map'}
+            </span>
           </button>
         </ErCard>
       )}
@@ -445,6 +463,22 @@ function NewErrandContent() {
               rows={3}
             />
           </ErFormField>
+
+          <button
+            type="button"
+            onClick={() => setDropoffMapPickerOpen(true)}
+            aria-label="Pin dropoff location on campus map"
+            className="w-full h-36 rounded-er-control bg-er-map border border-er-border relative overflow-hidden flex flex-col items-center justify-center gap-2 hover:border-[var(--accent)] transition-colors"
+          >
+            <div className="absolute inset-y-0 right-1/3 w-2 bg-er-surface" aria-hidden="true" />
+            <div className="absolute inset-x-0 top-1/2 h-2 bg-er-surface" aria-hidden="true" />
+            <span className="relative z-10 w-4 h-4 rounded-full bg-er-navy border-2 border-er-green" />
+            <span className="relative z-10 text-xs font-semibold px-2.5 py-1 rounded-full bg-er-surface/90 border border-er-border text-er-text">
+              {dropoffCoords
+                ? `Pinned (${dropoffCoords.lat.toFixed(4)}, ${dropoffCoords.lng.toFixed(4)}) · Tap to adjust`
+                : 'Optional: pin dropoff for accurate distance fare'}
+            </span>
+          </button>
         </ErCard>
       )}
 
@@ -582,9 +616,9 @@ function NewErrandContent() {
                 </span>
               </div>
               <div className="flex items-center justify-between gap-4 text-sm">
-                <span className="text-er-muted">Runner Delivery Payout (80%)</span>
+                <span className="text-er-muted">Runner Delivery Payout ({pricing.runnerPayoutPercent}%)</span>
                 <span className="font-mono font-bold text-er-text">
-                  {formatCurrency(pricing.runnerDeliveryPayout)}
+                  {formatCurrency(pricing.runnerAmount)}
                 </span>
               </div>
               <p className="text-xs text-er-muted pt-1">
@@ -639,6 +673,37 @@ function NewErrandContent() {
           }}
         />
       )}
+
+      {dropoffMapPickerOpen && (
+        <MapPicker
+          title="Pin Dropoff Location"
+          initialLat={dropoffCoords?.lat ?? null}
+          initialLng={dropoffCoords?.lng ?? null}
+          onCancel={() => setDropoffMapPickerOpen(false)}
+          onConfirm={(lat: number, lng: number, address: string) => {
+            setDropoffCoords({ lat, lng });
+            if (address && !dropoffLocation) setDropoffLocation(address);
+            setDropoffMapPickerOpen(false);
+          }}
+        />
+      )}
+
+      {/* Student Verification Required Modal */}
+      <ErModal
+        open={verifyRequiredModal}
+        title="Verify your student ID first"
+        subtitle="Complete quick Matric & Student ID verification before placing an escrow errand request."
+        onClose={() => setVerifyRequiredModal(false)}
+      >
+        <div className="flex flex-col gap-3">
+          <ErButton variant="primary" fullWidth onClick={() => router.push('/dashboard/verify')}>
+            Go to Verification
+          </ErButton>
+          <ErButton variant="secondary" fullWidth onClick={() => setVerifyRequiredModal(false)}>
+            Back to Review
+          </ErButton>
+        </div>
+      </ErModal>
 
       {/* Insufficient Balance Recovery Modal (Step 4 #1 state) */}
       <ErModal

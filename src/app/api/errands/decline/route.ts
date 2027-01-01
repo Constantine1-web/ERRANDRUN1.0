@@ -44,15 +44,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Reset errand to unassigned
-    const { error: updateError } = await adminSupabase
+    if (existing.status !== 'assigned') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Only errands in Assigned status can be declined. Contact support or report an issue for errands already in progress.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Atomically reset errand to unassigned only if still assigned to this runner
+    const { data: resetRow, error: updateError } = await adminSupabase
       .from('errands')
       .update({ runner_id: null, status: 'unassigned', updated_at: new Date().toISOString() })
-      .eq('id', errandId);
+      .eq('id', errandId)
+      .eq('runner_id', runnerId)
+      .eq('status', 'assigned')
+      .select('id')
+      .maybeSingle();
 
     if (updateError) {
       console.warn('Failed to decline errand:', updateError);
       return NextResponse.json({ success: false, error: 'Failed to update errand' }, { status: 500 });
+    }
+
+    if (!resetRow) {
+      return NextResponse.json(
+        { success: false, error: 'Errand status changed. Please refresh.' },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json({ success: true, message: 'Errand unassigned successfully' });

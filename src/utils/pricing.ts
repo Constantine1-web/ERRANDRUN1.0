@@ -41,6 +41,62 @@ export const CAMPUS_PASS_PLANS = {
   },
 };
 
+export interface ErrandEscrowQuote {
+  distanceKm: number;
+  distanceFare: number;
+  bulkySurcharge: number;
+  expressSurge: number;
+  deliveryFare: number;
+  itemBudget: number;
+  totalEscrow: number;
+  platformFeeRate: number;
+  platformFee: number;
+  runnerPayoutPercent: number;
+  runnerAmount: number;
+}
+
+/**
+ * Single source of truth for the 5-step New Errand wizard and POST /api/errands/create.
+ * Escrow total = Distance fare + Bulky surcharge + Express surge (₦200) + Item Purchase Budget.
+ * CampusPass waives surge and lowers the platform fee from 20% to 10%.
+ */
+export function calculateErrandEscrowQuote(params: {
+  distanceKm?: number;
+  isBulky?: boolean;
+  isExpress?: boolean;
+  itemBudget?: number;
+  hasCampusPass?: boolean;
+}): ErrandEscrowQuote {
+  const effectiveDistance = Math.max(1, Number.isFinite(params.distanceKm) ? Number(params.distanceKm) : 1);
+  const distanceFare = Math.round(effectiveDistance * 800);
+  const bulkySurcharge = params.isBulky ? BULKY_ITEM_SURCHARGE : 0;
+  const expressSurge = !params.hasCampusPass && params.isExpress ? 200 : 0;
+  const deliveryFare = distanceFare + bulkySurcharge + expressSurge;
+
+  const rawBudget = Number(params.itemBudget || 0);
+  const itemBudget = Number.isFinite(rawBudget) && rawBudget > 0 ? Math.min(100000, Math.round(rawBudget)) : 0;
+  const totalEscrow = deliveryFare + itemBudget;
+
+  const platformFeeRate = params.hasCampusPass ? CAMPUS_PASS_PLATFORM_FEE_PERCENTAGE : PLATFORM_FEE_PERCENTAGE;
+  const platformFee = Math.round(deliveryFare * platformFeeRate);
+  const runnerAmount = deliveryFare - platformFee;
+  const runnerPayoutPercent = Math.round((1 - platformFeeRate) * 100);
+
+  return {
+    distanceKm: effectiveDistance,
+    distanceFare,
+    bulkySurcharge,
+    expressSurge,
+    deliveryFare,
+    itemBudget,
+    totalEscrow,
+    platformFeeRate,
+    platformFee,
+    runnerPayoutPercent,
+    runnerAmount,
+  };
+}
+
 /**
  * Calculate pricing based on errand details
  */
