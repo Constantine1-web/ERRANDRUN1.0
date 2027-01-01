@@ -39,11 +39,25 @@ export default function DashboardLayout({
 
   // Fetch user profile, verification status, and wallet balance
   useEffect(() => {
+    let active = true;
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT' || !nextSession) {
+        logout();
+        const nextQuery = pathname?.startsWith('/dashboard') ? `?next=${encodeURIComponent(pathname)}` : '';
+        router.replace(`/login${nextQuery}`);
+      }
+    });
+
     const fetchUserAndVerify = async () => {
       try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (!active) return;
         if (sessionError || !session) {
-          router.replace('/login');
+          logout();
+          const nextQuery = pathname?.startsWith('/dashboard') ? `?next=${encodeURIComponent(pathname)}` : '';
+          router.replace(`/login${nextQuery}`);
           return;
         }
 
@@ -51,7 +65,9 @@ export default function DashboardLayout({
           .from('profiles')
           .select('*')
           .eq('id', session.user.id)
-          .single();
+          .maybeSingle();
+
+        if (!active) return;
 
         if (!profileError && profile) {
           if (profile.role === 'suspended' || profile.account_status === 'suspended') {
@@ -167,7 +183,11 @@ export default function DashboardLayout({
     };
 
     window.addEventListener('er-wallet-updated', onWalletUpdated);
-    return () => window.removeEventListener('er-wallet-updated', onWalletUpdated);
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+      window.removeEventListener('er-wallet-updated', onWalletUpdated);
+    };
   }, [router, setUser, logout, pathname]);
 
   const handleModeSwitch = (target: ShellMode) => {

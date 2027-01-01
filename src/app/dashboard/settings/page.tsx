@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -17,8 +17,19 @@ export default function SettingsPage() {
   const [phone, setPhone] = useState(user?.phoneNumber || '');
   const [saving, setSaving] = useState(false);
 
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+
   const [emailAlerts, setEmailAlerts] = useState(true);
   const [errandUpdates, setErrandUpdates] = useState(true);
+
+  useEffect(() => {
+    if (user?.fullName && !fullName) setFullName(user.fullName);
+    if (user?.phoneNumber && !phone) setPhone(user.phoneNumber);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.fullName, user?.phoneNumber]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +47,32 @@ export default function SettingsPage() {
       toast.error(err?.message || 'Could not save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const passwordMismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success('Password updated successfully');
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not update password');
+    } finally {
+      setChangingPassword(false);
     }
   };
 
@@ -66,9 +103,14 @@ export default function SettingsPage() {
               <ErInput id="settings-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </ErFormField>
           </div>
-          <ErFormField id="settings-matric" label="Matric / Reg Number" hint="Contact campus support to update verified matric records.">
-            <ErInput id="settings-matric" value={user?.studentId || 'Not set'} disabled />
-          </ErFormField>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <ErFormField id="settings-email" label="Account Email">
+              <ErInput id="settings-email" value={user?.email || 'Not available'} disabled />
+            </ErFormField>
+            <ErFormField id="settings-matric" label="Matric / Reg Number" hint="Contact campus support to update verified matric records.">
+              <ErInput id="settings-matric" value={user?.studentId || 'Not set'} disabled />
+            </ErFormField>
+          </div>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <ErButton type="submit" variant="primary" isLoading={saving}>
               Save changes
@@ -77,6 +119,60 @@ export default function SettingsPage() {
               <ErButton variant="secondary">Student ID verification</ErButton>
             </Link>
           </div>
+        </form>
+      </ErCard>
+
+      {/* Password & Security */}
+      <ErCard padding="lg">
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-er-text">Password &amp; Security</h2>
+            <p className="text-xs text-er-muted">Set or update your password for email sign-in.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <ErFormField id="settings-new-password" label="New password" required>
+              <div className="relative">
+                <ErInput
+                  id="settings-new-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  className="pr-14"
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </ErFormField>
+            <ErFormField
+              id="settings-confirm-password"
+              label="Confirm new password"
+              error={passwordMismatch ? 'Passwords do not match' : undefined}
+              required
+            >
+              <ErInput
+                id="settings-confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat new password"
+                hasError={passwordMismatch}
+                required
+              />
+            </ErFormField>
+          </div>
+          <ErButton type="submit" variant="secondary" isLoading={changingPassword} loadingLabel="Updating…">
+            Update password
+          </ErButton>
         </form>
       </ErCard>
 

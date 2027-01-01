@@ -1,70 +1,93 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
+import type { EmailOtpType } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
 import {
   isSafeRelativePath,
   normalizeLoginIntent,
   resolvePostAuthRoute,
 } from '@/lib/roleRedirect';
+import { useAppStore } from '@/lib/store';
 import toast from 'react-hot-toast';
 import { ErButton, ErCard, ErSkeletonFormCard } from '@/components/er';
+
+const SUPPORTED_OTP_TYPES = new Set<string>(['signup', 'invite', 'magiclink', 'recovery', 'email_change', 'email']);
 
 export default function AuthCallbackPage() {
   const router = useRouter();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const handledRef = useRef(false);
 
   useEffect(() => {
+    if (handledRef.current) return;
+    handledRef.current = true;
+
     const handleCallback = async () => {
       try {
         const url = new URL(window.location.href);
+        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+
         const code = url.searchParams.get('code');
+        const tokenHash = url.searchParams.get('token_hash');
+        const otpType = url.searchParams.get('type') || hashParams.get('type');
         const nextParam = url.searchParams.get('next');
         const intentParam = normalizeLoginIntent(url.searchParams.get('intent'));
-        const error = url.searchParams.get('error');
-        const errorDescription = url.searchParams.get('error_description');
+
+        const error = url.searchParams.get('error') || hashParams.get('error');
+        const errorDescription =
+          url.searchParams.get('error_description') || hashParams.get('error_description');
 
         const safeExplicitNext = isSafeRelativePath(nextParam) ? nextParam : null;
 
         if (error) {
-          setErrorMsg(errorDescription || error);
-          toast.error(errorDescription || error);
-          setTimeout(() => router.push('/login'), 3000);
+          const readable = (errorDescription || error).replace(/\+/g, ' ');
+          setErrorMsg(readable);
+          toast.error(readable);
           return;
         }
 
         if (code) {
           const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-          if (exchangeError) {
-            throw exchangeError;
-          }
+          if (exchangeError) throw exchangeError;
+        } else if (tokenHash && otpType && SUPPORTED_OTP_TYPES.has(otpType)) {
+          const { error: otpError } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: otpType as EmailOtpType,
+          });
+          if (otpError) throw otpError;
         }
 
-        // Wait briefly for hash-fragment session hydration if applicable
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        // Wait briefly for implicit hash-fragment session hydration if applicable
+        let session = (await supabase.auth.getSession()).data.session;
+        if (!session) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          session = (await supabase.auth.getSession()).data.session;
+        }
 
-        const { data, error: sessionError } = await supabase.auth.getSession();
-
-        if (sessionError || !data.session) {
+        if (!session) {
+          setErrorMsg('Your verification or sign-in link has expired. Please try again.');
           toast.error('Session not found or expired. Please try again.');
-          router.push('/login');
           return;
         }
 
-        const authUser = data.session.user;
+        const authUser = session.user;
 
-        if (safeExplicitNext === '/reset-password') {
+        if (otpType === 'recovery' || safeExplicitNext === '/reset-password') {
           toast.success('Verified! Choose your new password.');
           router.replace('/reset-password');
           return;
         }
 
-        // Look up authoritative profile role & ensure new OAuth users have a clean starter profile
+        // Clear any stale client state from a previous user on this device
+        useAppStore.getState().logout();
+
+        // Look up authoritative profile role & ensure new OAuth/confirmed users have a clean starter profile
         let { data: profile } = await supabase
           .from('profiles')
-          .select('role, verification_status')
+          .select('role, verification_status, account_status')
           .eq('id', authUser.id)
           .maybeSingle();
 
@@ -87,10 +110,16 @@ export default function AuthCallbackPage() {
 
           const { data: createdProfile } = await supabase
             .from('profiles')
-            .select('role, verification_status')
+            .select('role, verification_status, account_status')
             .eq('id', authUser.id)
             .maybeSingle();
           profile = createdProfile ?? null;
+        }
+
+        if (profile?.role === 'suspended' || profile?.account_status === 'suspended') {
+          await supabase.auth.signOut();
+          setErrorMsg('Your account has been suspended by administration.');
+          return;
         }
 
         const meta = (authUser.user_metadata || {}) as Record<string, any>;
@@ -114,7 +143,6 @@ export default function AuthCallbackPage() {
       } catch (err: any) {
         setErrorMsg(err?.message || 'An error occurred during sign in');
         toast.error('Authentication failed. Please try again.');
-        setTimeout(() => router.push('/login'), 3000);
       }
     };
 

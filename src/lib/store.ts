@@ -69,12 +69,21 @@ export const useAppStore = create<AppState>()(
       setHideBalance: (hide) => set({ hideBalance: hide }),
       setActiveTask: (taskId) => set({ activeTaskId: taskId }),
       
-      logout: () => set({
-        user: null,
-        session: null,
-        wallet: null,
-        activeTaskId: null,
-      }),
+      logout: () => {
+        if (typeof window !== 'undefined') {
+          try {
+            sessionStorage.removeItem('er-shell-mode');
+          } catch {
+            // Ignore storage errors in restricted browsing modes
+          }
+        }
+        set({
+          user: null,
+          session: null,
+          wallet: null,
+          activeTaskId: null,
+        });
+      },
       
       updateUserProfile: (updates) =>
         set((state) => ({

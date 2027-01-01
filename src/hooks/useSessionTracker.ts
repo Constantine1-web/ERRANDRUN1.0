@@ -24,15 +24,17 @@ export function useSessionTracker() {
     };
 
     try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/session-logger', JSON.stringify(payload));
-      } else {
-        await fetch('/api/session-logger', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-          keepalive: true,
-        });
-      }
+      const { data: { session: activeSession } } = await supabase.auth.getSession();
+      if (!activeSession?.access_token) return;
+      await fetch('/api/session-logger', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeSession.access_token}`,
+        },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      });
     } catch {
       // Non-blocking telemetry
     }

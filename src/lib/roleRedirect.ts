@@ -38,8 +38,13 @@ export function resolvePostAuthRoute(params: {
 
   const isPrivilegedRunner = profileRole === 'runner' || profileRole === 'admin';
 
-  // 1. Honor explicit safe deep links first (e.g., password reset or shared errand link)
-  if (isSafeRelativePath(explicitNext)) {
+  // 1. Honor explicit safe deep links first (never loop back onto auth pages)
+  const isAuthLoopPath =
+    explicitNext === '/login' ||
+    explicitNext === '/signup' ||
+    explicitNext?.startsWith('/auth/callback');
+
+  if (isSafeRelativePath(explicitNext) && !isAuthLoopPath) {
     if (explicitNext.startsWith('/dashboard/admin') && profileRole !== 'admin') {
       return {
         destination: profileRole === 'runner' ? '/dashboard/runner' : '/dashboard/user',

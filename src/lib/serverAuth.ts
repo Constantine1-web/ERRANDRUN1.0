@@ -19,8 +19,41 @@ export interface AuthContext {
     id: string;
     role: 'user' | 'runner' | 'admin';
     verification_status: string;
+    account_status?: string;
     full_name?: string;
   };
+}
+
+/**
+ * Checks whether a request carries a valid CRON_SECRET Bearer token.
+ */
+export function isCronAuthorized(request: NextRequest): boolean {
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = request.headers.get('authorization');
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) return true;
+  if (process.env.NODE_ENV === 'development' && !cronSecret) return true;
+  return false;
+}
+
+function decodeSupabaseCookieValue(raw: string): string | null {
+  try {
+    let value = raw;
+    if (value.startsWith('base64-')) {
+      value = Buffer.from(value.slice('base64-'.length), 'base64').toString('utf8');
+    }
+    if (value.startsWith('[')) {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed) && typeof parsed[0] === 'string') return parsed[0];
+    } else if (value.startsWith('{')) {
+      const parsed = JSON.parse(value);
+      if (parsed?.access_token) return String(parsed.access_token);
+    } else if (value.length > 20) {
+      return value;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 /**
@@ -38,28 +71,12 @@ export async function getAuthenticatedUser(request: NextRequest): Promise<{ user
 
     // Fallback: check Supabase cookie tokens if bearer header not present
     if (!token) {
-      const cookies = request.cookies;
-      for (const cookie of cookies.getAll()) {
+      for (const cookie of request.cookies.getAll()) {
         if (cookie.name.includes('-auth-token') || cookie.name === 'sb-access-token') {
-          try {
-            if (cookie.value.startsWith('[')) {
-              const parsed = JSON.parse(cookie.value);
-              if (Array.isArray(parsed) && typeof parsed[0] === 'string') {
-                token = parsed[0];
-                break;
-              }
-            } else if (cookie.value.startsWith('{')) {
-              const parsed = JSON.parse(cookie.value);
-              if (parsed?.access_token) {
-                token = parsed.access_token;
-                break;
-              }
-            } else if (cookie.value.length > 20) {
-              token = cookie.value;
-              break;
-            }
-          } catch {
-            // Continue checking next cookie
+          const decoded = decodeSupabaseCookieValue(cookie.value);
+          if (decoded) {
+            token = decoded;
+            break;
           }
         }
       }
@@ -104,14 +121,26 @@ export async function requireAuth(
     };
   }
 
-  // Fetch verified profile role from database using service client
-  const { data: profile } = await adminSupabase
+  // Fetch verified profile role & account status from database using service client
+  let profile: any = null;
+  const fullProf = await adminSupabase
     .from('profiles')
-    .select('id, role, verification_status, full_name')
+    .select('id, role, verification_status, account_status, full_name')
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
-  if (profile?.role === 'suspended') {
+  if (!fullProf.error) {
+    profile = fullProf.data;
+  } else {
+    const baseProf = await adminSupabase
+      .from('profiles')
+      .select('id, role, verification_status, full_name')
+      .eq('id', user.id)
+      .maybeSingle();
+    profile = baseProf.data;
+  }
+
+  if (profile?.role === 'suspended' || profile?.account_status === 'suspended') {
     return {
       response: NextResponse.json(
         { success: false, error: 'Forbidden: Account suspended by administrator' },

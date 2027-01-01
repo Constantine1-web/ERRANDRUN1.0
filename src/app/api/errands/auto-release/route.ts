@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminSupabase } from '@/lib/serverAuth';
+import { adminSupabase, isCronAuthorized, requireAdmin } from '@/lib/serverAuth';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rateLimit';
 
 export async function POST(request: NextRequest) {
   try {
+    if (!isCronAuthorized(request)) {
+      const authCheck = await requireAdmin(request);
+      if (authCheck.response) return authCheck.response;
+    }
+
     const ip = getClientIp(request);
     const rate = checkRateLimit(`auto-release:${ip}`, 6, 60 * 1000);
     if (!rate.allowed) return rateLimitExceededResponse(rate.resetTime);

@@ -27,6 +27,7 @@ function SignupFormContent() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [resending, setResending] = useState(false);
@@ -37,6 +38,27 @@ function SignupFormContent() {
     const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [resendCooldown]);
+
+  React.useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!active || !session?.user?.id) return;
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, verification_status')
+        .eq('id', session.user.id)
+        .maybeSingle();
+      if (!active) return;
+      const { destination } = resolvePostAuthRoute({
+        profileRole: profile?.role ?? null,
+        verificationStatus: profile?.verification_status ?? null,
+      });
+      router.replace(destination);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const passwordMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
@@ -64,18 +86,6 @@ function SignupFormContent() {
 
     setLoading(true);
     try {
-      const { data: existing } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('student_id', cleanedMatric)
-        .maybeSingle();
-
-      if (existing) {
-        toast.error('This Matric / Reg Number is already registered.');
-        setLoading(false);
-        return;
-      }
-
       const callbackUrl = `${window.location.origin}/auth/callback?intent=${role}`;
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
@@ -93,7 +103,14 @@ function SignupFormContent() {
       });
       if (signUpError) throw signUpError;
 
-      if (authData.user) {
+      // Supabase returns empty identities with no error when email already exists + confirm-email is enabled
+      if (authData.user && Array.isArray(authData.user.identities) && authData.user.identities.length === 0) {
+        toast.error('An account with this email already exists. Please sign in instead.');
+        setLoading(false);
+        return;
+      }
+
+      if (authData.session && authData.user) {
         await supabase.from('profiles').upsert(
           {
             id: authData.user.id,
@@ -108,9 +125,7 @@ function SignupFormContent() {
         await supabase
           .from('wallets')
           .upsert({ user_id: authData.user.id, balance: 0 }, { onConflict: 'user_id', ignoreDuplicates: true });
-      }
 
-      if (authData.session) {
         const { destination } = resolvePostAuthRoute({
           profileRole: 'user',
           intendedRole: role,
@@ -129,7 +144,12 @@ function SignupFormContent() {
       setResendCooldown(30);
       toast.success('Account created! Check your email to verify.');
     } catch (err: any) {
-      toast.error(err?.message || 'Registration failed');
+      const msg = err?.message || 'Registration failed';
+      toast.error(
+        msg.toLowerCase().includes('rate')
+          ? 'Email rate limit reached. Please wait a minute and try again.'
+          : msg,
+      );
     } finally {
       setLoading(false);
     }
@@ -246,6 +266,7 @@ function SignupFormContent() {
             <ErFormField id="signup-name" label="Full Legal Name" required>
               <ErInput
                 id="signup-name"
+                autoComplete="name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Adeola Okon"
@@ -257,6 +278,7 @@ function SignupFormContent() {
               <ErInput
                 id="signup-email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="student@uniuyo.edu.ng"
@@ -279,6 +301,7 @@ function SignupFormContent() {
                 <ErInput
                   id="signup-phone"
                   type="tel"
+                  autoComplete="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="080 0000 0000"
@@ -289,14 +312,26 @@ function SignupFormContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <ErFormField id="signup-password" label="Password" required>
-                <ErInput
-                  id="signup-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  required
-                />
+                <div className="relative">
+                  <ErInput
+                    id="signup-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
+                    className="pr-14"
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
               </ErFormField>
 
               <ErFormField
@@ -307,7 +342,8 @@ function SignupFormContent() {
               >
                 <ErInput
                   id="signup-confirm"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••"
@@ -328,7 +364,10 @@ function SignupFormContent() {
 
           <p className="text-center text-sm text-er-muted">
             Already registered?{' '}
-            <Link href="/login" className="font-semibold text-er-green-text underline">
+            <Link
+              href={role === 'runner' ? '/login?intent=runner' : '/login'}
+              className="font-semibold text-er-green-text underline"
+            >
               Sign in
             </Link>
           </p>

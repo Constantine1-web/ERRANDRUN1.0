@@ -35,6 +35,9 @@ function LoginFormContent() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendingConfirm, setResendingConfirm] = useState(false);
+  const [confirmCooldown, setConfirmCooldown] = useState(0);
 
   // Forgot password modal
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -49,6 +52,70 @@ function LoginFormContent() {
     return () => clearTimeout(t);
   }, [forgotCooldown]);
 
+  React.useEffect(() => {
+    if (confirmCooldown <= 0) return;
+    const t = setTimeout(() => setConfirmCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [confirmCooldown]);
+
+  // Redirect already-signed-in users straight to their authorized workspace
+  React.useEffect(() => {
+    let active = true;
+    const checkExistingSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!active || !session?.user?.id) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role, verification_status')
+        .eq('id', session.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+      const meta = (session.user.user_metadata || {}) as Record<string, any>;
+      const { destination } = resolvePostAuthRoute({
+        profileRole: profile?.role ?? null,
+        verificationStatus: profile?.verification_status ?? null,
+        intendedRole: (meta.intended_role || meta.role || null) as string | null,
+        preferredIntent: initialIntent,
+        explicitNext: safeNext,
+      });
+      window.location.replace(destination);
+    };
+    checkExistingSession().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [initialIntent, safeNext]);
+
+  const handleResendConfirmation = async () => {
+    if (!unconfirmedEmail || confirmCooldown > 0) return;
+    setResendingConfirm(true);
+    try {
+      const callbackUrl = new URL(`${window.location.origin}/auth/callback`);
+      if (loginIntent !== 'auto') callbackUrl.searchParams.set('intent', loginIntent);
+      if (safeNext) callbackUrl.searchParams.set('next', safeNext);
+
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: unconfirmedEmail,
+        options: { emailRedirectTo: callbackUrl.toString() },
+      });
+      if (error) throw error;
+      setConfirmCooldown(30);
+      toast.success('Verification email resent — check your inbox and spam folder.');
+    } catch (err: any) {
+      const msg = err?.message || 'Could not resend verification email';
+      toast.error(
+        msg.toLowerCase().includes('rate')
+          ? 'Email rate limit reached. Please wait a minute and try again.'
+          : msg,
+      );
+    } finally {
+      setResendingConfirm(false);
+    }
+  };
+
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) {
@@ -56,13 +123,14 @@ function LoginFormContent() {
       return;
     }
     setLoading(true);
+    setUnconfirmedEmail(null);
     try {
       const { data: authData, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (error) throw error;
-      useAppStore.getState().setUser(null);
+      useAppStore.getState().logout();
 
       let profileRole: string | null = null;
       let verificationStatus: string | null = null;
@@ -70,9 +138,16 @@ function LoginFormContent() {
       if (authData.user?.id) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('role, verification_status')
+          .select('role, verification_status, account_status')
           .eq('id', authData.user.id)
           .maybeSingle();
+
+        if (profile?.role === 'suspended' || profile?.account_status === 'suspended') {
+          await supabase.auth.signOut();
+          toast.error('Your account has been suspended by administration.');
+          setLoading(false);
+          return;
+        }
 
         if (profile) {
           profileRole = profile.role ?? null;
@@ -99,7 +174,11 @@ function LoginFormContent() {
 
       window.location.href = destination;
     } catch (err: any) {
-      toast.error(err?.message || 'Sign in failed', { id: 'login-error' });
+      const msg = err?.message || 'Sign in failed';
+      if (msg.toLowerCase().includes('email not confirmed')) {
+        setUnconfirmedEmail(email.trim());
+      }
+      toast.error(msg, { id: 'login-error' });
       setLoading(false);
     }
   };
@@ -213,10 +292,33 @@ function LoginFormContent() {
         </div>
 
         <form onSubmit={handlePasswordLogin} className="space-y-4">
+          {unconfirmedEmail && (
+            <div className="space-y-2.5">
+              <ErBanner variant="danger">
+                Please confirm <strong>{unconfirmedEmail}</strong> before signing in.
+              </ErBanner>
+              <ErButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                fullWidth
+                isLoading={resendingConfirm}
+                loadingLabel="Resending…"
+                disabled={confirmCooldown > 0}
+                onClick={handleResendConfirmation}
+              >
+                {confirmCooldown > 0
+                  ? `Resend confirmation email (${confirmCooldown}s)`
+                  : 'Resend confirmation email'}
+              </ErButton>
+            </div>
+          )}
+
           <ErFormField id="login-email" label="Email Address" required>
             <ErInput
               id="login-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="student@uniuyo.edu.ng"
@@ -246,6 +348,7 @@ function LoginFormContent() {
               <ErInput
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -254,8 +357,9 @@ function LoginFormContent() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] text-xs font-semibold text-er-muted hover:text-er-text px-2 py-1"
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -279,7 +383,10 @@ function LoginFormContent() {
 
         <p className="text-center text-sm text-er-muted">
           New here?{' '}
-          <Link href="/signup" className="font-semibold text-er-green-text underline">
+          <Link
+            href={loginIntent === 'runner' ? '/signup?role=runner' : '/signup'}
+            className="font-semibold text-er-green-text underline"
+          >
             Create student account
           </Link>
         </p>

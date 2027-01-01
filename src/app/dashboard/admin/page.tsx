@@ -153,18 +153,26 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let active = true;
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!active) return;
       if (!session) {
-        setAuthorized(false);
+        window.location.replace('/login?next=%2Fdashboard%2Fadmin');
         return;
       }
       const { data } = await supabase
         .from('profiles')
-        .select('role')
+        .select('role, account_status')
         .eq('id', session.user.id)
-        .single();
-      setAuthorized(data?.role === 'admin');
+        .maybeSingle();
+      if (!active) return;
+      setAuthorized(data?.role === 'admin' && data?.account_status !== 'suspended');
+    }).catch(() => {
+      if (active) setAuthorized(false);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (authorized === null) {
