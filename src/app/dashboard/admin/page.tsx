@@ -151,6 +151,7 @@ function formatErrandCode(id: string): string {
 
 function AdminGuard({ children }: { children: React.ReactNode }) {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [signedInInfo, setSignedInInfo] = useState<{ email: string; role: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -160,13 +161,30 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
         window.location.replace('/login?next=%2Fdashboard%2Fadmin');
         return;
       }
-      const { data } = await supabase
+      let prof: { role?: string; account_status?: string } | null = null;
+      const fullRes = await supabase
         .from('profiles')
         .select('role, account_status')
         .eq('id', session.user.id)
         .maybeSingle();
+
+      if (!fullRes.error) {
+        prof = fullRes.data;
+      } else {
+        const baseRes = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', session.user.id)
+          .maybeSingle();
+        prof = baseRes.data;
+      }
+
       if (!active) return;
-      setAuthorized(data?.role === 'admin' && data?.account_status !== 'suspended');
+      setSignedInInfo({
+        email: session.user.email || 'Unknown',
+        role: prof?.role || 'none',
+      });
+      setAuthorized(prof?.role === 'admin' && prof?.account_status !== 'suspended');
     }).catch(() => {
       if (active) setAuthorized(false);
     });
@@ -196,9 +214,25 @@ function AdminGuard({ children }: { children: React.ReactNode }) {
           <p className="text-sm text-er-muted">
             Only verified platform administrators can enter the UniUyo Operations Center.
           </p>
-          <Link href="/dashboard/user" className="inline-block">
-            <ErButton variant="primary">Back to Home</ErButton>
-          </Link>
+          {signedInInfo && (
+            <p className="text-xs font-mono text-er-muted rounded-er-control border border-er-border bg-[var(--surface-secondary)] px-3 py-2 break-all">
+              Signed in as {signedInInfo.email} · role: {signedInInfo.role}
+            </p>
+          )}
+          <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-1">
+            <Link href="/dashboard/user" className="inline-block">
+              <ErButton variant="primary">Back to Home</ErButton>
+            </Link>
+            <ErButton
+              variant="secondary"
+              onClick={async () => {
+                await supabase.auth.signOut();
+                window.location.href = '/login?next=%2Fdashboard%2Fadmin';
+              }}
+            >
+              Switch account
+            </ErButton>
+          </div>
         </ErCard>
       </div>
     );

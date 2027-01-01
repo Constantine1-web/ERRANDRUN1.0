@@ -136,11 +136,23 @@ function LoginFormContent() {
       let verificationStatus: string | null = null;
 
       if (authData.user?.id) {
-        const { data: profile } = await supabase
+        let profile: any = null;
+        const fullRes = await supabase
           .from('profiles')
           .select('role, verification_status, account_status')
           .eq('id', authData.user.id)
           .maybeSingle();
+
+        if (!fullRes.error) {
+          profile = fullRes.data;
+        } else {
+          const baseRes = await supabase
+            .from('profiles')
+            .select('role, verification_status')
+            .eq('id', authData.user.id)
+            .maybeSingle();
+          profile = baseRes.data;
+        }
 
         if (profile?.role === 'suspended' || profile?.account_status === 'suspended') {
           await supabase.auth.signOut();

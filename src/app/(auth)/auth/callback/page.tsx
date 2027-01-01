@@ -85,11 +85,22 @@ export default function AuthCallbackPage() {
         useAppStore.getState().logout();
 
         // Look up authoritative profile role & ensure new OAuth/confirmed users have a clean starter profile
-        let { data: profile } = await supabase
-          .from('profiles')
-          .select('role, verification_status, account_status')
-          .eq('id', authUser.id)
-          .maybeSingle();
+        const fetchProfile = async () => {
+          const fullRes = await supabase
+            .from('profiles')
+            .select('role, verification_status, account_status')
+            .eq('id', authUser.id)
+            .maybeSingle();
+          if (!fullRes.error) return fullRes.data;
+          const baseRes = await supabase
+            .from('profiles')
+            .select('role, verification_status')
+            .eq('id', authUser.id)
+            .maybeSingle();
+          return baseRes.data;
+        };
+
+        let profile: any = await fetchProfile();
 
         if (!profile) {
           const meta = (authUser.user_metadata || {}) as Record<string, any>;
@@ -108,12 +119,7 @@ export default function AuthCallbackPage() {
             .from('wallets')
             .upsert({ user_id: authUser.id, balance: 0 }, { onConflict: 'user_id', ignoreDuplicates: true });
 
-          const { data: createdProfile } = await supabase
-            .from('profiles')
-            .select('role, verification_status, account_status')
-            .eq('id', authUser.id)
-            .maybeSingle();
-          profile = createdProfile ?? null;
+          profile = (await fetchProfile()) ?? null;
         }
 
         if (profile?.role === 'suspended' || profile?.account_status === 'suspended') {

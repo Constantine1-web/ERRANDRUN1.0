@@ -32,11 +32,23 @@ export function RunnerGuard({ children }: RunnerGuardProps) {
         return;
       }
 
-      const { data: profile } = await supabase
+      let profile: any = null;
+      const fullRes = await supabase
         .from('profiles')
         .select('role, verification_status, full_name, student_id, phone_number, avatar_url, account_status')
         .eq('id', session.user.id)
         .maybeSingle();
+
+      if (!fullRes.error) {
+        profile = fullRes.data;
+      } else {
+        const baseRes = await supabase
+          .from('profiles')
+          .select('role, verification_status, full_name, student_id, phone_number, avatar_url')
+          .eq('id', session.user.id)
+          .maybeSingle();
+        profile = baseRes.data;
+      }
 
       if (!active) return;
 
